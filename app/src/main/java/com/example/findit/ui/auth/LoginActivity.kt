@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.example.findit.ui.main.MainActivity
+import com.example.findit.ui.main.HomeActivity
 import com.example.findit.ui.theme.FindItTheme
 import com.example.findit.viewmodel.AuthViewModel
 
@@ -41,7 +41,8 @@ class LoginActivity : ComponentActivity() {
     }
 
     private fun navigateToMain() {
-        val intent = Intent(this, MainActivity::class.java).apply {
+        // Change MainActivity to HomeActivity here 👇
+        val intent = Intent(this, HomeActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         startActivity(intent)

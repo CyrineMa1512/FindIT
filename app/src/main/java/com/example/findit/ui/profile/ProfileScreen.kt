@@ -217,7 +217,7 @@ fun ProfileScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showLogoutDialog = false
-                    onLogoutClick()
+                    onLogoutClick() // Triggers the logout intent from HomeActivity
                 }) {
                     Text("Logout", color = colors.brandPink, fontWeight = FontWeight.Bold)
                 }
