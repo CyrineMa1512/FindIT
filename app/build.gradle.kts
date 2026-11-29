@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.findit"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.findit"
@@ -51,12 +51,19 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+
+    // Kept to ensure extended icons work
     implementation("androidx.compose.material:material-icons-extended")
+
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.fragment:fragment-ktx:1.6.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.1")
+
+    // Fixed conflict: using hardcoded version since libs alias is missing
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+
     implementation(libs.googleid)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
