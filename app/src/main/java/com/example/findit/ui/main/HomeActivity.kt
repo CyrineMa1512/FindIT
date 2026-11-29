@@ -1,5 +1,6 @@
 package com.example.findit.ui.main
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,7 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.findit.data.repository.AuthRepository
+import com.example.findit.ui.auth.LoginActivity
 import com.example.findit.ui.profile.ProfileScreen
 import com.example.findit.ui.theme.FindItTheme
 import com.example.findit.ui.theme.rememberFindItColors
@@ -69,13 +73,25 @@ fun ProfileScreenContainer(
     onDarkModeToggle: (Boolean) -> Unit
 ) {
     val colors = rememberFindItColors(isDarkMode)
+    val context = LocalContext.current
+    val authRepository = remember { AuthRepository() }
+
+    // LOGOUT LOGIC
+    val handleLogout = {
+        authRepository.signOut()
+        val intent = Intent(context, LoginActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        context.startActivity(intent)
+    }
 
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
         ProfileScreen(
             isDarkMode = isDarkMode,
-            onDarkModeToggle = onDarkModeToggle
+            onDarkModeToggle = onDarkModeToggle,
+            onLogoutClick = handleLogout // <-- Pass the logout logic here
         )
 
         BottomNavigationBar(
