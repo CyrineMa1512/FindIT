@@ -55,6 +55,15 @@ dependencies {
     // Kept to ensure extended icons work
     implementation("androidx.compose.material:material-icons-extended")
 
+    // Coil for Compose image loading and previews
+    implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // MapLibre for OpenFreeMap / OpenStreetMap vector maps (No API key required)
+    implementation("org.maplibre.gl:android-sdk:13.8.0")
+
+    // Cloudinary Android SDK for unsigned image uploads
+    implementation("com.cloudinary:cloudinary-android:3.1.3")
+
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.fragment:fragment-ktx:1.6.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.1")

@@ -1,5 +1,6 @@
 package com.example.findit.ui.main
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,9 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.findit.ui.declare.DeclareItemActivity
 import com.example.findit.ui.theme.rememberFindItColors
 
 @Composable
@@ -36,6 +39,7 @@ fun HomeScreen(
     onProfileClick: () -> Unit = {}
 ) {
     val colors = rememberFindItColors(isDarkMode)
+    val context = LocalContext.current
 
     Box(
         modifier = Modifier
@@ -86,7 +90,12 @@ fun HomeScreen(
                     subtitleColor = Color.White.copy(alpha = 0.9f),
                     chevronColor = Color.White,
                     circleBg = colors.surface,
-                    onClick = { }
+                    onClick = {
+                        val intent = Intent(context, DeclareItemActivity::class.java).apply {
+                            putExtra("ITEM_TYPE", "LOST")
+                        }
+                        context.startActivity(intent)
+                    }
                 )
 
                 // Found Item Card
@@ -101,7 +110,12 @@ fun HomeScreen(
                     subtitleColor = colors.yellowCardText.copy(alpha = 0.85f),
                     chevronColor = colors.yellowCardText,
                     circleBg = colors.surface,
-                    onClick = { }
+                    onClick = {
+                        val intent = Intent(context, DeclareItemActivity::class.java).apply {
+                            putExtra("ITEM_TYPE", "FOUND")
+                        }
+                        context.startActivity(intent)
+                    }
                 )
             }
 
