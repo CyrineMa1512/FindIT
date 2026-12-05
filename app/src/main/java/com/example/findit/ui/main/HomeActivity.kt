@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.example.findit.data.repository.AuthRepository
 import com.example.findit.ui.auth.LoginActivity
 import com.example.findit.ui.profile.ProfileScreen
+import com.example.findit.ui.search.SearchScreen // <-- IMPORT ADDED HERE
 import com.example.findit.ui.theme.FindItTheme
 import com.example.findit.ui.theme.rememberFindItColors
 
@@ -49,6 +50,11 @@ fun MainAppContainer(
             selectedTab = selectedTab,
             onTabSelected = { selectedTab = it },
             onProfileClick = { selectedTab = 3 }
+        )
+        1 -> SearchScreen( // <-- Updated call
+            isDarkMode = isDarkMode,
+            selectedTab = selectedTab,
+            onTabSelected = { selectedTab = it }
         )
         3 -> ProfileScreenContainer(
             selectedTab = selectedTab,
@@ -91,7 +97,7 @@ fun ProfileScreenContainer(
         ProfileScreen(
             isDarkMode = isDarkMode,
             onDarkModeToggle = onDarkModeToggle,
-            onLogoutClick = handleLogout // <-- Pass the logout logic here
+            onLogoutClick = handleLogout
         )
 
         BottomNavigationBar(
