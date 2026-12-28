@@ -84,7 +84,8 @@ fun SearchScreen(
     if (selectedItem != null) {
         ItemDetailScreen(
             item = selectedItem!!,
-            onBackClick = { selectedItem = null }
+            onBackClick = { selectedItem = null },
+            currentUserId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
         )
     } else {
         // --- SHOW SEARCH SCREEN ---
