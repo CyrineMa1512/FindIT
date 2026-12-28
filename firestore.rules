@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isResourceOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    // --- USERS COLLECTION ---
+    match /users/{userId} {
+      allow read, delete: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+                    && request.resource.data.uid == userId
+                    && request.resource.data.email is string
+                    && request.resource.data.email.size() > 0
+                    && request.resource.data.email.size() <= 100
+                    && request.resource.data.role == "etudiant";
+
+      allow update: if isOwner(userId)
+                    && request.resource.data.uid == resource.data.uid
+                    && request.resource.data.email == resource.data.email
+                    && request.resource.data.role == resource.data.role
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['firstName', 'lastName', 'fullName']);
+    }
+
+    // --- OBJETS COLLECTION ---
+    match /objets/{itemId} {
+      allow read: if isAuthenticated();
+
+      // Create: id matches document ID (itemId), userId matches auth.uid, validate all fields and allowed enum values.
+      // Fully compatible with both addItem() [photoUrl = ""] and publishItemWithPhoto() [photoUrl = Cloudinary HTTPS URL].
+      allow create: if isAuthenticated()
+                    && request.resource.data.id == itemId
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.titre is string
+                    && request.resource.data.titre.size() > 0
+                    && request.resource.data.titre.size() <= 150
+                    && request.resource.data.description is string
+                    && request.resource.data.description.size() <= 1000
+                    && request.resource.data.photoUrl is string
+                    && request.resource.data.lieu is string
+                    && request.resource.data.date is number
+                    && request.resource.data.status is string
+                    && request.resource.data.status == "ACTIVE"
+                    && request.resource.data.statut is string
+                    && (request.resource.data.statut == "PERDU" || request.resource.data.statut == "TROUVE" || request.resource.data.statut == "RESTITUE")
+                    && request.resource.data.type is string
+                    && (request.resource.data.type == "LOST" || request.resource.data.type == "FOUND")
+                    && request.resource.data.category is string
+                    && request.resource.data.latitude is number
+                    && request.resource.data.longitude is number
+                    && request.resource.data.locationName is string;
+
+      // Update: Owner can update item details using a strict whitelist of mutable fields via affectedKeys().hasOnly(...).
+      // Sensitive fields (id, userId, date, type) remain strictly immutable.
+      allow update: if isResourceOwner()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                        'titre', 'description', 'photoUrl', 'lieu', 'statut',
+                        'category', 'status', 'latitude', 'longitude', 'locationName'
+                    ])
+                    && request.resource.data.titre is string
+                    && request.resource.data.titre.size() > 0
+                    && request.resource.data.titre.size() <= 150
+                    && request.resource.data.description is string
+                    && request.resource.data.description.size() <= 1000
+                    && request.resource.data.photoUrl is string
+                    && request.resource.data.lieu is string
+                    && request.resource.data.statut is string
+                    && (request.resource.data.statut == "PERDU" || request.resource.data.statut == "TROUVE" || request.resource.data.statut == "RESTITUE")
+                    && request.resource.data.category is string
+                    && request.resource.data.status is string
+                    && request.resource.data.status == "ACTIVE"
+                    && request.resource.data.latitude is number
+                    && request.resource.data.longitude is number
+                    && request.resource.data.locationName is string;
+
+      allow delete: if isResourceOwner();
+    }
+  }
+}
