@@ -16,17 +16,20 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.findit.data.model.LostItem
+import com.example.findit.ui.claims.ClaimViewModel
 import com.example.findit.ui.theme.rememberFindItColors
+import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,14 +37,23 @@ import java.util.Locale
 @Composable
 fun ItemDetailScreen(
     item: LostItem,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    currentUserId: String = FirebaseAuth.getInstance().currentUser?.uid ?: ""
 ) {
     val colors = rememberFindItColors()
     val scrollState = rememberScrollState()
+    val claimViewModel = remember { ClaimViewModel() }
+    val claimState by claimViewModel.uiState.collectAsState()
 
-    // Format the date
+    var showClaimDialog by remember { mutableStateOf(false) }
+    var claimMessage by remember { mutableStateOf("") }
+
     val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     val formattedDate = dateFormatter.format(Date(item.date))
+
+    val isMyOwnItem = currentUserId.isNotEmpty() && currentUserId == item.userId
+    val currentEmail = FirebaseAuth.getInstance().currentUser?.email ?: ""
+    val currentName = currentEmail.substringBefore("@").ifBlank { "Student" }
 
     Column(
         modifier = Modifier
@@ -183,23 +195,27 @@ fun ItemDetailScreen(
 
         // --- ACTION BUTTONS ---
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            // "It's Mine!" Button
-            Button(
-                onClick = { /* TODO: Implement Claim Logic */ },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.brandYellow)
-            ) {
-                Text("It's Mine! 🎒", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.yellowCardText)
+            if (!isMyOwnItem && item.status == "ACTIVE") {
+                Button(
+                    onClick = {
+                        claimMessage = ""
+                        claimViewModel.clearMessages()
+                        showClaimDialog = true
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandYellow)
+                ) {
+                    Text("It's Mine! 🎒", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.yellowCardText)
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // "Contact Reporter" Button
             Button(
-                onClick = { /* TODO: Implement Contact Logic */ },
+                onClick = { /* TODO: Contact */ },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
@@ -212,9 +228,68 @@ fun ItemDetailScreen(
             }
         }
     }
+
+    // --- CLAIM DIALOG ---
+    if (showClaimDialog) {
+        AlertDialog(
+            onDismissRequest = { showClaimDialog = false },
+            containerColor = colors.surface,
+            title = {
+                Text("It's my item! 🎒", fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            },
+            text = {
+                Column {
+                    Text(
+                        "Explain why this item belongs to you (color, details, proof...).",
+                        fontSize = 14.sp,
+                        color = colors.textMuted
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = claimMessage,
+                        onValueChange = { claimMessage = it },
+                        placeholder = { Text("Ex: It's my blue backpack, it has a red notebook...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.brandDarkPink,
+                            unfocusedBorderColor = colors.divider,
+                            cursorColor = colors.brandDarkPink
+                        )
+                    )
+                    claimState.errorMessage?.let { err ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(err, color = Color.Red, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        claimViewModel.submitClaim(
+                            item = item,
+                            claimantName = currentName,
+                            claimantEmail = currentEmail,
+                            message = claimMessage
+                        ) {
+                            showClaimDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandDarkPink),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Send", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClaimDialog = false }) {
+                    Text("Cancel", color = colors.textMuted)
+                }
+            }
+        )
+    }
 }
 
-// Helper Composable for the Grid Info Cards
 @Composable
 fun InfoCard(
     modifier: Modifier = Modifier,

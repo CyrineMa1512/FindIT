@@ -18,7 +18,7 @@ import com.example.findit.ui.profile.ProfileScreen
 import com.example.findit.ui.search.SearchScreen // <-- IMPORT ADDED HERE
 import com.example.findit.ui.theme.FindItTheme
 import com.example.findit.ui.theme.rememberFindItColors
-
+import com.example.findit.ui.myitems.MyItemsScreen
 class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +52,11 @@ fun MainAppContainer(
             onProfileClick = { selectedTab = 3 }
         )
         1 -> SearchScreen( // <-- Updated call
+            isDarkMode = isDarkMode,
+            selectedTab = selectedTab,
+            onTabSelected = { selectedTab = it }
+        )
+        2 -> MyItemsScreen(
             isDarkMode = isDarkMode,
             selectedTab = selectedTab,
             onTabSelected = { selectedTab = it }
