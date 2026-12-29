@@ -19,6 +19,7 @@ data class AuthUiState(
     val isConfirmPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
     val isProfileLoading: Boolean = false,
+    val isPhoneUpdating: Boolean = false,
     val loadingUid: String? = null,
     val requestGeneration: Long = 0,
     val errorMessage: String? = null,
@@ -41,6 +42,7 @@ class AuthViewModel(
 
     // Request generation/token tracker for stale callback protection
     private var currentRequestGeneration: Long = 0
+    private var phoneUpdateGeneration: Long = 0
 
     // Pending callbacks mapped by Pair(UID, Generation) to safely share results of in-flight requests per generation
     private val pendingCallbacks = mutableMapOf<Pair<String, Long>, MutableList<(User?, String?, Boolean) -> Unit>>()
@@ -99,14 +101,87 @@ class AuthViewModel(
         _uiState.update { it.copy(successMessage = null) }
     }
 
+    private fun invalidatePhoneUpdate() {
+        phoneUpdateGeneration++
+        _uiState.update { it.copy(isPhoneUpdating = false) }
+    }
+
     fun resetAuthState() {
         currentRequestGeneration++
+        invalidatePhoneUpdate()
         pendingCallbacks.clear()
-        _uiState.value = AuthUiState(isSessionInvalid = _uiState.value.isSessionInvalid)
+        _uiState.value = AuthUiState(
+            isSessionInvalid = _uiState.value.isSessionInvalid,
+            isPhoneUpdating = false
+        )
     }
 
     fun isUserLoggedIn(): Boolean {
         return authRepository.getCurrentUser() != null
+    }
+
+    /**
+     * Updates the authenticated student's phone number in Firestore with strict session, UID, and role validation.
+     */
+    fun updatePhoneNumber(phone: String, onSuccess: () -> Unit = {}) {
+        val currentUser = authRepository.getCurrentUser()
+        if (currentUser == null) {
+            _uiState.update { it.copy(errorMessage = "Utilisateur non connecté.") }
+            return
+        }
+
+        val profile = _uiState.value.currentUser
+        if (profile == null || !_uiState.value.isProfileValid || profile.uid != currentUser.uid || !User.isValidRole(profile.role)) {
+            _uiState.update { it.copy(errorMessage = "Profil utilisateur invalide ou non synchronisé.") }
+            return
+        }
+
+        // Prevent duplicate concurrent requests using dedicated isPhoneUpdating state
+        if (_uiState.value.isPhoneUpdating) {
+            return
+        }
+
+        val requestedUid = profile.uid
+        val generation = ++phoneUpdateGeneration
+
+        _uiState.update { it.copy(isPhoneUpdating = true, errorMessage = null, successMessage = null) }
+
+        authRepository.updatePhoneNumber(requestedUid, phone) { success, error ->
+            // Stale callback & UID validation checks
+            if (phoneUpdateGeneration == generation) {
+                val activeUser = authRepository.getCurrentUser()
+                val cachedProfile = _uiState.value.currentUser
+
+                val isProfileValidAndMatching = cachedProfile != null &&
+                        _uiState.value.isProfileValid &&
+                        activeUser != null &&
+                        activeUser.uid == requestedUid &&
+                        cachedProfile.uid == requestedUid &&
+                        User.isValidRole(cachedProfile.role)
+
+                if (!isProfileValidAndMatching) {
+                    invalidatePhoneUpdate()
+                    _uiState.update { it.copy(errorMessage = "Session expirée, UID modifié ou profil invalide.") }
+                } else if (success) {
+                    val updatedUser = cachedProfile.copy(phone = phone.trim())
+                    _uiState.update {
+                        it.copy(
+                            isPhoneUpdating = false,
+                            currentUser = updatedUser,
+                            successMessage = "Numéro de téléphone mis à jour avec succès !"
+                        )
+                    }
+                    onSuccess()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isPhoneUpdating = false,
+                            errorMessage = error ?: "Échec de la mise à jour du numéro de téléphone."
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -129,6 +204,7 @@ class AuthViewModel(
                     _uiState.update { it.copy(isProfileLoading = false, loadingUid = null) }
                 }
             }
+            invalidatePhoneUpdate() // Added missing phone invalidation for initial null/mismatch
             onError("Utilisateur non authentifié ou UID incohérent.", false)
             return
         }
@@ -141,6 +217,7 @@ class AuthViewModel(
                 pendingCallbacks.remove(Pair(oldUid, gen))
             }
             currentRequestGeneration++
+            invalidatePhoneUpdate() // Added missing phone invalidation for cached profile UID change
             _uiState.update { it.copy(currentUser = null, isProfileValid = false) }
         }
 
@@ -198,6 +275,7 @@ class AuthViewModel(
             if (activeUid == null || activeUid != requestedUid) {
                 currentRequestGeneration++
                 pendingCallbacks.remove(Pair(requestedUid, generation))
+                invalidatePhoneUpdate() // Added missing phone invalidation when callback activeUid no longer matches
                 if (_uiState.value.requestGeneration == generation) {
                     _uiState.update { it.copy(isProfileLoading = false, loadingUid = null) }
                 }
@@ -231,6 +309,7 @@ class AuthViewModel(
     fun loadCurrentUserProfile() {
         val firebaseUser = authRepository.getCurrentUser()
         if (firebaseUser == null) {
+            invalidatePhoneUpdate()
             _uiState.update {
                 it.copy(
                     isProfileLoading = false,
@@ -273,6 +352,7 @@ class AuthViewModel(
                     }
                 } else {
                     authRepository.signOut()
+                    invalidatePhoneUpdate()
                     _uiState.update {
                         it.copy(
                             isProfileLoading = false,
@@ -296,6 +376,7 @@ class AuthViewModel(
     fun checkExistingSessionAndLoadProfile(onValidSession: () -> Unit) {
         val firebaseUser = authRepository.getCurrentUser()
         if (firebaseUser == null) {
+            invalidatePhoneUpdate()
             _uiState.update {
                 it.copy(
                     isProfileLoading = false,
@@ -339,6 +420,7 @@ class AuthViewModel(
                     }
                 } else {
                     authRepository.signOut()
+                    invalidatePhoneUpdate()
                     _uiState.update {
                         it.copy(
                             isProfileLoading = false,
@@ -412,6 +494,7 @@ class AuthViewModel(
                                 }
                             } else {
                                 authRepository.signOut()
+                                invalidatePhoneUpdate()
                                 _uiState.update {
                                     it.copy(
                                         isProfileLoading = false,
@@ -429,6 +512,7 @@ class AuthViewModel(
                     )
                 } else {
                     authRepository.signOut()
+                    invalidatePhoneUpdate()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -442,6 +526,7 @@ class AuthViewModel(
                     }
                 }
             } else {
+                invalidatePhoneUpdate() // Added missing phone invalidation for sign-in failure branch
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -538,6 +623,7 @@ class AuthViewModel(
                                 }
                             } else {
                                 authRepository.signOut()
+                                invalidatePhoneUpdate()
                                 _uiState.update {
                                     it.copy(
                                         isProfileLoading = false,
@@ -555,6 +641,7 @@ class AuthViewModel(
                     )
                 } else {
                     authRepository.signOut()
+                    invalidatePhoneUpdate()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -568,6 +655,7 @@ class AuthViewModel(
                     }
                 }
             } else {
+                invalidatePhoneUpdate() // Added missing phone invalidation for sign-up failure branch
                 _uiState.update {
                     it.copy(
                         isLoading = false,

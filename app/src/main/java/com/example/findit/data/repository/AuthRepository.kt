@@ -70,7 +70,8 @@ class AuthRepository {
                                 "lastName" to lastName.trim(),
                                 "fullName" to fullName,
                                 "email" to cleanEmail,
-                                "role" to enforcedRole
+                                "role" to enforcedRole,
+                                "phone" to ""
                             )
                             userDocRef.set(userData)
                                 .addOnSuccessListener {
@@ -128,6 +129,35 @@ class AuthRepository {
             .addOnFailureListener { e ->
                 // Temporary network or Firestore failure (do not force sign out on temporary network issues)
                 onResult(null, "Erreur réseau lors de la récupération du profil: ${e.localizedMessage}", true)
+            }
+    }
+
+    /**
+     * Updates only the phone field in the specified user's Firestore profile document,
+     * verifying that the authenticated user's UID matches expectedUid.
+     */
+    fun updatePhoneNumber(expectedUid: String, phone: String, onResult: (Boolean, String?) -> Unit) {
+        val currentUser = auth.currentUser
+        if (currentUser == null) {
+            onResult(false, "Utilisateur non connecté.")
+            return
+        }
+
+        val authUid = currentUser.uid
+        if (expectedUid.isBlank() || authUid != expectedUid) {
+            onResult(false, "Erreur de vérification d'identité (UID mismatch).")
+            return
+        }
+
+        val cleanPhone = phone.trim()
+        val userDocRef = firestore.collection(FirebaseRefs.USERS_COLLECTION).document(authUid)
+
+        userDocRef.update("phone", cleanPhone)
+            .addOnSuccessListener {
+                onResult(true, null)
+            }
+            .addOnFailureListener { e ->
+                onResult(false, e.localizedMessage ?: "Échec de la mise à jour du numéro de téléphone.")
             }
     }
 

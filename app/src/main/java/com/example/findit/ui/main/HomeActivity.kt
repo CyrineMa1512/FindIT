@@ -117,7 +117,10 @@ fun ProfileScreenContainer(
             onLogoutClick = handleLogout,
             currentUser = uiState.currentUser,
             isLoading = uiState.isProfileLoading,
-            errorMessage = uiState.errorMessage
+            errorMessage = uiState.errorMessage,
+            isPhoneUpdating = uiState.isPhoneUpdating,
+            successMessage = uiState.successMessage,
+            onUpdatePhone = { newPhone -> authViewModel.updatePhoneNumber(newPhone) }
         )
 
         BottomNavigationBar(

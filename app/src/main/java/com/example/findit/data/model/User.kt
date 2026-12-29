@@ -6,7 +6,8 @@ data class User(
     val firstName: String = "",
     val lastName: String = "",
     val fullName: String = "",
-    val role: String = ""
+    val role: String = "",
+    val phone: String = ""
 ) {
     companion object {
         const val ROLE_ETUDIANT = "etudiant"

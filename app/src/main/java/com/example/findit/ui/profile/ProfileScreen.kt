@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,11 +39,32 @@ fun ProfileScreen(
     onLogoutClick: () -> Unit = {},
     currentUser: User? = null,
     isLoading: Boolean = false,
-    errorMessage: String? = null
+    errorMessage: String? = null,
+    isPhoneUpdating: Boolean = false,
+    successMessage: String? = null,
+    onUpdatePhone: (String) -> Unit = {}
 ) {
     val colors = rememberFindItColors(isDarkMode)
     var notificationsEnabled by remember { mutableStateOf(true) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+
+    var phoneInput by remember { mutableStateOf("") }
+    var isDirty by remember { mutableStateOf(false) }
+    var previousIsPhoneUpdating by remember { mutableStateOf(isPhoneUpdating) }
+
+    LaunchedEffect(currentUser?.phone) {
+        if (!isDirty) {
+            phoneInput = currentUser?.phone ?: ""
+        }
+    }
+
+    LaunchedEffect(isPhoneUpdating, successMessage) {
+        if (previousIsPhoneUpdating && !isPhoneUpdating && successMessage != null) {
+            phoneInput = currentUser?.phone ?: ""
+            isDirty = false
+        }
+        previousIsPhoneUpdating = isPhoneUpdating
+    }
 
     Column(
         modifier = Modifier
@@ -126,6 +150,84 @@ fun ProfileScreen(
                     color = colors.textPrimary,
                     textAlign = TextAlign.Center
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // PHONE NUMBER EDITING CARD
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    text = "Numéro de téléphone",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Ajoutez ou modifiez votre numéro pour être contacté facilement.",
+                    fontSize = 12.sp,
+                    color = colors.textMuted
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = phoneInput,
+                    onValueChange = {
+                        phoneInput = it
+                        isDirty = true
+                    },
+                    label = { Text("Téléphone") },
+                    placeholder = { Text("Ex: +216 20 123 456") },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = colors.brandDarkPink) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    enabled = !isPhoneUpdating
+                )
+
+                successMessage?.let { msg ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = msg,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = { onUpdatePhone(phoneInput) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    enabled = !isPhoneUpdating && currentUser != null,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
+                ) {
+                    if (isPhoneUpdating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Enregistrer le téléphone",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
             }
         }
 
