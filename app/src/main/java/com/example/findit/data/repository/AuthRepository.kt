@@ -1,5 +1,6 @@
 package com.example.findit.data.repository
 
+import com.example.findit.data.model.User
 import com.example.findit.data.remote.FirebaseRefs
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -25,23 +26,26 @@ class AuthRepository {
             lastName = "",
             email = email,
             password = password,
-            role = "etudiant",
+            role = User.ROLE_ETUDIANT,
             onResult = onResult
         )
     }
 
     /**
      * Complete signUp with user profile creation in Cloud Firestore ("users" collection).
+     * Strictly forces role to "etudiant" for self-registering users.
      */
     fun signUp(
         firstName: String,
         lastName: String,
         email: String,
         password: String,
-        role: String = "etudiant",
+        role: String = User.ROLE_ETUDIANT,
         onResult: (Boolean, String?) -> Unit
     ) {
         val cleanEmail = email.trim()
+        val enforcedRole = User.ROLE_ETUDIANT
+
         auth.createUserWithEmailAndPassword(cleanEmail, password)
             .addOnSuccessListener { authResult ->
                 val user = authResult.user
@@ -51,16 +55,13 @@ class AuthRepository {
                 }
 
                 val uid = user.uid
-                val userRole = role.ifBlank { "etudiant" }
                 val fullName = "${firstName.trim()} ${lastName.trim()}".trim()
 
                 val userDocRef = firestore.collection(FirebaseRefs.USERS_COLLECTION).document(uid)
 
-                // Check if profile document already exists before writing
                 userDocRef.get()
                     .addOnSuccessListener { documentSnapshot ->
                         if (documentSnapshot.exists()) {
-                            // Document already exists; preserve all existing profile data safely without overwriting
                             onResult(true, null)
                         } else {
                             val userData = hashMapOf(
@@ -69,7 +70,7 @@ class AuthRepository {
                                 "lastName" to lastName.trim(),
                                 "fullName" to fullName,
                                 "email" to cleanEmail,
-                                "role" to userRole
+                                "role" to enforcedRole
                             )
                             userDocRef.set(userData)
                                 .addOnSuccessListener {
@@ -92,8 +93,46 @@ class AuthRepository {
     }
 
     /**
+     * Fetch and validate authenticated user profile from Cloud Firestore.
+     * Returns (User?, errorMessage?, isTemporaryNetworkError).
+     */
+    fun fetchUserProfile(uid: String, onResult: (User?, String?, Boolean) -> Unit) {
+        val userDocRef = firestore.collection(FirebaseRefs.USERS_COLLECTION).document(uid)
+        userDocRef.get()
+            .addOnSuccessListener { documentSnapshot ->
+                if (!documentSnapshot.exists()) {
+                    onResult(null, "Profil utilisateur introuvable dans Firestore.", false)
+                    return@addOnSuccessListener
+                }
+
+                val user = documentSnapshot.toObject(User::class.java)
+                if (user == null) {
+                    onResult(null, "Impossible de décoder le profil utilisateur.", false)
+                    return@addOnSuccessListener
+                }
+
+                // Validate UID match
+                if (user.uid.isBlank() || user.uid != uid) {
+                    onResult(null, "Erreur de correspondance d'identifiant utilisateur (UID mismatch).", false)
+                    return@addOnSuccessListener
+                }
+
+                // Validate role against exact supported roles
+                if (!User.isValidRole(user.role)) {
+                    onResult(null, "Rôle utilisateur invalide ou non autorisé: '${user.role}'", false)
+                    return@addOnSuccessListener
+                }
+
+                onResult(user, null, false)
+            }
+            .addOnFailureListener { e ->
+                // Temporary network or Firestore failure (do not force sign out on temporary network issues)
+                onResult(null, "Erreur réseau lors de la récupération du profil: ${e.localizedMessage}", true)
+            }
+    }
+
+    /**
      * Reliable error cleanup strategy when Firestore profile creation fails.
-     * Ensures sign-out and handles asynchronous user deletion cleanly.
      */
     private fun handleProfileFailure(
         user: FirebaseUser,
@@ -101,7 +140,6 @@ class AuthRepository {
         onResult: (Boolean, String?) -> Unit
     ) {
         user.delete().addOnCompleteListener { deleteSnapshot ->
-            // Always sign out to prevent leaving an active un-profiled session
             auth.signOut()
             if (deleteSnapshot.isSuccessful) {
                 onResult(false, "Profile creation failed: $profileError")

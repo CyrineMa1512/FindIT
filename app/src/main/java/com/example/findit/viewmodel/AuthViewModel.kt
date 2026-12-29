@@ -2,6 +2,7 @@ package com.example.findit.viewmodel
 
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
+import com.example.findit.data.model.User
 import com.example.findit.data.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,9 +18,16 @@ data class AuthUiState(
     val isPasswordVisible: Boolean = false,
     val isConfirmPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
+    val isProfileLoading: Boolean = false,
+    val loadingUid: String? = null,
+    val requestGeneration: Long = 0,
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val isAuthSuccess: Boolean = false,
+    val isProfileValid: Boolean = false,
+    val isSessionInvalid: Boolean = false,
+    val isTemporaryError: Boolean = false,
+    val currentUser: User? = null,
     val showForgotPasswordDialog: Boolean = false,
     val resetPasswordEmail: String = ""
 )
@@ -30,6 +38,16 @@ class AuthViewModel(
 
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
+
+    // Request generation/token tracker for stale callback protection
+    private var currentRequestGeneration: Long = 0
+
+    // Pending callbacks mapped by Pair(UID, Generation) to safely share results of in-flight requests per generation
+    private val pendingCallbacks = mutableMapOf<Pair<String, Long>, MutableList<(User?, String?, Boolean) -> Unit>>()
+
+    init {
+        loadCurrentUserProfile()
+    }
 
     fun onEmailChange(email: String) {
         _uiState.update { it.copy(email = email, errorMessage = null) }
@@ -82,11 +100,260 @@ class AuthViewModel(
     }
 
     fun resetAuthState() {
-        _uiState.value = AuthUiState()
+        currentRequestGeneration++
+        pendingCallbacks.clear()
+        _uiState.value = AuthUiState(isSessionInvalid = _uiState.value.isSessionInvalid)
     }
 
     fun isUserLoggedIn(): Boolean {
         return authRepository.getCurrentUser() != null
+    }
+
+    /**
+     * Centralized profile fetch method with request generation tokens, UID consistency checks,
+     * duplicate request prevention, result sharing per generation, and temporary vs permanent error handling.
+     */
+    private fun executeProfileFetch(
+        requestedUid: String,
+        onSuccess: (User) -> Unit,
+        onError: (String?, Boolean) -> Unit
+    ) {
+        val currentFirebaseUserUid = authRepository.getCurrentUser()?.uid
+        if (currentFirebaseUserUid == null || currentFirebaseUserUid != requestedUid) {
+            val gen = _uiState.value.requestGeneration
+            val loadingU = _uiState.value.loadingUid
+            if (loadingU != null && _uiState.value.isProfileLoading) {
+                pendingCallbacks.remove(Pair(loadingU, gen))
+                currentRequestGeneration++
+                if (_uiState.value.requestGeneration == gen && _uiState.value.loadingUid == loadingU) {
+                    _uiState.update { it.copy(isProfileLoading = false, loadingUid = null) }
+                }
+            }
+            onError("Utilisateur non authentifié ou UID incohérent.", false)
+            return
+        }
+
+        // Ensure UID changes are detected before returning a cached valid profile
+        if (_uiState.value.currentUser != null && _uiState.value.currentUser?.uid != requestedUid) {
+            val oldUid = _uiState.value.currentUser?.uid
+            val gen = _uiState.value.requestGeneration
+            if (oldUid != null) {
+                pendingCallbacks.remove(Pair(oldUid, gen))
+            }
+            currentRequestGeneration++
+            _uiState.update { it.copy(currentUser = null, isProfileValid = false) }
+        }
+
+        // If profile is already valid for this exact UID, invoke success immediately
+        if (_uiState.value.currentUser?.uid == requestedUid && _uiState.value.isProfileValid && _uiState.value.currentUser != null) {
+            onSuccess(_uiState.value.currentUser!!)
+            return
+        }
+
+        val activeLoadingUid = _uiState.value.loadingUid
+        val activeGeneration = _uiState.value.requestGeneration
+
+        // If already loading for this exact UID, share the existing in-flight request under the active generation
+        if (_uiState.value.isProfileLoading && activeLoadingUid == requestedUid) {
+            pendingCallbacks.getOrPut(Pair(requestedUid, activeGeneration)) { mutableListOf() }.add { user, error, isTemp ->
+                if (user != null && User.isValidRole(user.role)) {
+                    onSuccess(user)
+                } else {
+                    onError(error, isTemp)
+                }
+            }
+            return
+        }
+
+        // If active loading UID differs from requestedUid, invalidate the old active request using its exact UID and generation
+        if (activeLoadingUid != null && activeLoadingUid != requestedUid && _uiState.value.isProfileLoading) {
+            pendingCallbacks.remove(Pair(activeLoadingUid, activeGeneration))
+            currentRequestGeneration++
+            _uiState.update { it.copy(isProfileLoading = false, loadingUid = null) }
+        }
+
+        // Start new request with clean state and new generation token
+        val generation = ++currentRequestGeneration
+        pendingCallbacks.remove(Pair(requestedUid, generation))
+
+        _uiState.update {
+            it.copy(
+                isProfileLoading = true,
+                loadingUid = requestedUid,
+                requestGeneration = generation,
+                errorMessage = null,
+                isSessionInvalid = false,
+                isTemporaryError = false
+            )
+        }
+
+        authRepository.fetchUserProfile(requestedUid) { user, error, isTemporaryNetworkError ->
+            // Stale callback cleanup: if generation is obsolete, clean up only callbacks for this exact generation
+            if (currentRequestGeneration != generation) {
+                pendingCallbacks.remove(Pair(requestedUid, generation))
+                return@fetchUserProfile
+            }
+
+            val activeUid = authRepository.getCurrentUser()?.uid
+            if (activeUid == null || activeUid != requestedUid) {
+                currentRequestGeneration++
+                pendingCallbacks.remove(Pair(requestedUid, generation))
+                if (_uiState.value.requestGeneration == generation) {
+                    _uiState.update { it.copy(isProfileLoading = false, loadingUid = null) }
+                }
+                return@fetchUserProfile
+            }
+
+            // Extract and remove pending callbacks strictly belonging to this generation
+            val callbacks = pendingCallbacks.remove(Pair(requestedUid, generation))?.toList() ?: emptyList()
+
+            if (user != null && User.isValidRole(user.role)) {
+                onSuccess(user)
+                callbacks.forEach { cb ->
+                    try {
+                        cb(user, null, false)
+                    } catch (_: Exception) {}
+                }
+            } else {
+                onError(error, isTemporaryNetworkError)
+                callbacks.forEach { cb ->
+                    try {
+                        cb(null, error, isTemporaryNetworkError)
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+    }
+
+    /**
+     * Centralized startup/refresh profile loading path.
+     */
+    fun loadCurrentUserProfile() {
+        val firebaseUser = authRepository.getCurrentUser()
+        if (firebaseUser == null) {
+            _uiState.update {
+                it.copy(
+                    isProfileLoading = false,
+                    isProfileValid = false,
+                    currentUser = null,
+                    isSessionInvalid = true,
+                    isTemporaryError = false
+                )
+            }
+            return
+        }
+
+        val requestedUid = firebaseUser.uid
+        executeProfileFetch(
+            requestedUid = requestedUid,
+            onSuccess = { user ->
+                _uiState.update {
+                    it.copy(
+                        isProfileLoading = false,
+                        loadingUid = null,
+                        isAuthSuccess = true,
+                        isProfileValid = true,
+                        currentUser = user,
+                        errorMessage = null,
+                        isSessionInvalid = false,
+                        isTemporaryError = false
+                    )
+                }
+            },
+            onError = { error, isTemporaryNetworkError ->
+                if (isTemporaryNetworkError) {
+                    _uiState.update {
+                        it.copy(
+                            isProfileLoading = false,
+                            loadingUid = null,
+                            isTemporaryError = true,
+                            isSessionInvalid = false,
+                            errorMessage = error ?: "Erreur de connexion temporaire."
+                        )
+                    }
+                } else {
+                    authRepository.signOut()
+                    _uiState.update {
+                        it.copy(
+                            isProfileLoading = false,
+                            loadingUid = null,
+                            isAuthSuccess = false,
+                            isProfileValid = false,
+                            currentUser = null,
+                            isSessionInvalid = true,
+                            isTemporaryError = false,
+                            errorMessage = error ?: "Profil utilisateur invalide ou non autorisé."
+                        )
+                    }
+                }
+            }
+        )
+    }
+
+    /**
+     * Verifies existing Firebase session and loads/validates Firestore profile at startup.
+     */
+    fun checkExistingSessionAndLoadProfile(onValidSession: () -> Unit) {
+        val firebaseUser = authRepository.getCurrentUser()
+        if (firebaseUser == null) {
+            _uiState.update {
+                it.copy(
+                    isProfileLoading = false,
+                    isProfileValid = false,
+                    currentUser = null,
+                    isSessionInvalid = true,
+                    isTemporaryError = false
+                )
+            }
+            return
+        }
+
+        val requestedUid = firebaseUser.uid
+        executeProfileFetch(
+            requestedUid = requestedUid,
+            onSuccess = { user ->
+                _uiState.update {
+                    it.copy(
+                        isProfileLoading = false,
+                        loadingUid = null,
+                        isAuthSuccess = true,
+                        isProfileValid = true,
+                        currentUser = user,
+                        errorMessage = null,
+                        isSessionInvalid = false,
+                        isTemporaryError = false
+                    )
+                }
+                onValidSession()
+            },
+            onError = { error, isTemporaryNetworkError ->
+                if (isTemporaryNetworkError) {
+                    _uiState.update {
+                        it.copy(
+                            isProfileLoading = false,
+                            loadingUid = null,
+                            isTemporaryError = true,
+                            isSessionInvalid = false,
+                            errorMessage = error ?: "Erreur de connexion temporaire."
+                        )
+                    }
+                } else {
+                    authRepository.signOut()
+                    _uiState.update {
+                        it.copy(
+                            isProfileLoading = false,
+                            loadingUid = null,
+                            isAuthSuccess = false,
+                            isProfileValid = false,
+                            currentUser = null,
+                            isSessionInvalid = true,
+                            isTemporaryError = false,
+                            errorMessage = error ?: "Profil utilisateur invalide ou non autorisé."
+                        )
+                    }
+                }
+            }
+        )
     }
 
     fun login() {
@@ -112,18 +379,77 @@ class AuthViewModel(
 
         authRepository.signIn(email, password) { success, error ->
             if (success) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isAuthSuccess = true,
-                        errorMessage = null
+                val firebaseUser = authRepository.getCurrentUser()
+                if (firebaseUser != null) {
+                    val requestedUid = firebaseUser.uid
+                    _uiState.update { it.copy(isLoading = false) }
+                    executeProfileFetch(
+                        requestedUid = requestedUid,
+                        onSuccess = { user ->
+                            _uiState.update {
+                                it.copy(
+                                    isProfileLoading = false,
+                                    loadingUid = null,
+                                    isAuthSuccess = true,
+                                    isProfileValid = true,
+                                    currentUser = user,
+                                    errorMessage = null,
+                                    isSessionInvalid = false,
+                                    isTemporaryError = false
+                                )
+                            }
+                        },
+                        onError = { profileError, isTemporaryError ->
+                            if (isTemporaryError) {
+                                _uiState.update {
+                                    it.copy(
+                                        isProfileLoading = false,
+                                        loadingUid = null,
+                                        isTemporaryError = true,
+                                        isSessionInvalid = false,
+                                        errorMessage = profileError ?: "Erreur de connexion temporaire."
+                                    )
+                                }
+                            } else {
+                                authRepository.signOut()
+                                _uiState.update {
+                                    it.copy(
+                                        isProfileLoading = false,
+                                        loadingUid = null,
+                                        isAuthSuccess = false,
+                                        isProfileValid = false,
+                                        currentUser = null,
+                                        isSessionInvalid = true,
+                                        isTemporaryError = false,
+                                        errorMessage = profileError ?: "Profil utilisateur invalide ou non autorisé."
+                                    )
+                                }
+                            }
+                        }
                     )
+                } else {
+                    authRepository.signOut()
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isAuthSuccess = false,
+                            isProfileValid = false,
+                            currentUser = null,
+                            isSessionInvalid = true,
+                            isTemporaryError = false,
+                            errorMessage = "Utilisateur Firebase introuvable après connexion."
+                        )
+                    }
                 }
             } else {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isAuthSuccess = false,
+                        isProfileValid = false,
+                        currentUser = null,
+                        isSessionInvalid = false,
+                        isTemporaryError = false,
                         errorMessage = error ?: "Échec de la connexion. Vérifiez vos identifiants."
                     )
                 }
@@ -175,22 +501,81 @@ class AuthViewModel(
             lastName = lastName,
             email = email,
             password = password,
-            role = "etudiant"
+            role = User.ROLE_ETUDIANT
         ) { success, error ->
             if (success) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isAuthSuccess = true,
-                        errorMessage = null,
-                        successMessage = "Compte créé avec succès!"
+                val firebaseUser = authRepository.getCurrentUser()
+                if (firebaseUser != null) {
+                    val requestedUid = firebaseUser.uid
+                    _uiState.update { it.copy(isLoading = false) }
+                    executeProfileFetch(
+                        requestedUid = requestedUid,
+                        onSuccess = { user ->
+                            _uiState.update {
+                                it.copy(
+                                    isProfileLoading = false,
+                                    loadingUid = null,
+                                    isAuthSuccess = true,
+                                    isProfileValid = true,
+                                    currentUser = user,
+                                    errorMessage = null,
+                                    successMessage = "Compte créé avec succès!",
+                                    isSessionInvalid = false,
+                                    isTemporaryError = false
+                                )
+                            }
+                        },
+                        onError = { profileError, isTemporaryError ->
+                            if (isTemporaryError) {
+                                _uiState.update {
+                                    it.copy(
+                                        isProfileLoading = false,
+                                        loadingUid = null,
+                                        isTemporaryError = true,
+                                        isSessionInvalid = false,
+                                        errorMessage = profileError ?: "Erreur de connexion temporaire."
+                                    )
+                                }
+                            } else {
+                                authRepository.signOut()
+                                _uiState.update {
+                                    it.copy(
+                                        isProfileLoading = false,
+                                        loadingUid = null,
+                                        isAuthSuccess = false,
+                                        isProfileValid = false,
+                                        currentUser = null,
+                                        isSessionInvalid = true,
+                                        isTemporaryError = false,
+                                        errorMessage = profileError ?: "Profil utilisateur invalide ou non autorisé."
+                                    )
+                                }
+                            }
+                        }
                     )
+                } else {
+                    authRepository.signOut()
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isAuthSuccess = false,
+                            isProfileValid = false,
+                            currentUser = null,
+                            isSessionInvalid = true,
+                            isTemporaryError = false,
+                            errorMessage = "Erreur lors de la création du compte."
+                        )
+                    }
                 }
             } else {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isAuthSuccess = false,
+                        isProfileValid = false,
+                        currentUser = null,
+                        isSessionInvalid = false,
+                        isTemporaryError = false,
                         errorMessage = error ?: "Échec de la création du compte."
                     )
                 }
@@ -231,5 +616,6 @@ class AuthViewModel(
     fun logout() {
         authRepository.signOut()
         resetAuthState()
+        _uiState.update { it.copy(isSessionInvalid = true) }
     }
 }

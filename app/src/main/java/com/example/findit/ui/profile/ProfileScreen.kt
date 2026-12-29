@@ -23,15 +23,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.findit.data.model.User
 import com.example.findit.ui.theme.rememberFindItColors
 
 @Composable
 fun ProfileScreen(
     isDarkMode: Boolean = false,
     onDarkModeToggle: (Boolean) -> Unit = {},
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    currentUser: User? = null,
+    isLoading: Boolean = false,
+    errorMessage: String? = null
 ) {
     val colors = rememberFindItColors(isDarkMode)
     var notificationsEnabled by remember { mutableStateOf(true) }
@@ -55,15 +60,74 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // USER INFO CARD (Pink Card)
-        ProfileUserCard(
-            name = "Syrine Manai",
-            email = "syrine.manai@campus.edu",
-            initial = "S",
-            cardColor = colors.brandPink,
-            avatarBg = colors.surface,
-            avatarTextColor = colors.textPrimary
-        )
+        // Error message if any
+        errorMessage?.let { error ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Text(
+                    text = error,
+                    modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
+
+        // USER INFO CARD (Pink Card) - No fabricated identity fallbacks
+        if (isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(colors.brandPink),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Color.White)
+            }
+        } else if (currentUser != null) {
+            val fullName = currentUser.fullName.ifBlank {
+                "${currentUser.firstName} ${currentUser.lastName}".trim()
+            }.ifBlank { currentUser.email }
+
+            val email = currentUser.email
+            val role = currentUser.role
+            val initial = currentUser.firstName.firstOrNull()?.uppercaseChar()?.toString()
+                ?: currentUser.email.firstOrNull()?.uppercaseChar()?.toString()
+                ?: "U"
+
+            ProfileUserCard(
+                name = fullName,
+                email = email,
+                role = role,
+                initial = initial,
+                cardColor = colors.brandPink,
+                avatarBg = colors.surface,
+                avatarTextColor = colors.textPrimary
+            )
+        } else {
+            // Explicit unavailable-profile state (no fallback identity data)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(colors.surface)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Profil non disponible ou session expirée.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -217,7 +281,7 @@ fun ProfileScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showLogoutDialog = false
-                    onLogoutClick() // Triggers the logout intent from HomeActivity
+                    onLogoutClick()
                 }) {
                     Text("Logout", color = colors.brandPink, fontWeight = FontWeight.Bold)
                 }
@@ -235,6 +299,7 @@ fun ProfileScreen(
 private fun ProfileUserCard(
     name: String,
     email: String,
+    role: String,
     initial: String,
     cardColor: Color,
     avatarBg: Color,
@@ -294,6 +359,22 @@ private fun ProfileUserCard(
                     text = email,
                     fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.9f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Role Badge
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White.copy(alpha = 0.2f)
+            ) {
+                Text(
+                    text = "Rôle : $role",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }

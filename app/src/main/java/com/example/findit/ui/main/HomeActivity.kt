@@ -12,13 +12,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.example.findit.data.repository.AuthRepository
 import com.example.findit.ui.auth.LoginActivity
 import com.example.findit.ui.profile.ProfileScreen
-import com.example.findit.ui.search.SearchScreen // <-- IMPORT ADDED HERE
+import com.example.findit.ui.search.SearchScreen
 import com.example.findit.ui.theme.FindItTheme
 import com.example.findit.ui.theme.rememberFindItColors
 import com.example.findit.ui.myitems.MyItemsScreen
+import com.example.findit.viewmodel.AuthViewModel
+
 class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,7 +52,7 @@ fun MainAppContainer(
             onTabSelected = { selectedTab = it },
             onProfileClick = { selectedTab = 3 }
         )
-        1 -> SearchScreen( // <-- Updated call
+        1 -> SearchScreen(
             isDarkMode = isDarkMode,
             selectedTab = selectedTab,
             onTabSelected = { selectedTab = it }
@@ -85,11 +86,22 @@ fun ProfileScreenContainer(
 ) {
     val colors = rememberFindItColors(isDarkMode)
     val context = LocalContext.current
-    val authRepository = remember { AuthRepository() }
+    val authViewModel = remember { AuthViewModel() }
+    val uiState by authViewModel.uiState.collectAsState()
+
+    // Redirect to LoginActivity ONLY when the session/profile is explicitly marked invalid
+    LaunchedEffect(uiState.isSessionInvalid) {
+        if (uiState.isSessionInvalid) {
+            val intent = Intent(context, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            context.startActivity(intent)
+        }
+    }
 
     // LOGOUT LOGIC
     val handleLogout = {
-        authRepository.signOut()
+        authViewModel.logout()
         val intent = Intent(context, LoginActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
@@ -102,7 +114,10 @@ fun ProfileScreenContainer(
         ProfileScreen(
             isDarkMode = isDarkMode,
             onDarkModeToggle = onDarkModeToggle,
-            onLogoutClick = handleLogout
+            onLogoutClick = handleLogout,
+            currentUser = uiState.currentUser,
+            isLoading = uiState.isProfileLoading,
+            errorMessage = uiState.errorMessage
         )
 
         BottomNavigationBar(

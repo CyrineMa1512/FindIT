@@ -18,10 +18,11 @@ class LoginActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Auto-navigate to MainActivity if user is already authenticated
+        // Auto-navigate to HomeActivity if user is authenticated and profile is validated
         if (viewModel.isUserLoggedIn()) {
-            navigateToMain()
-            return
+            viewModel.checkExistingSessionAndLoadProfile {
+                navigateToMain()
+            }
         }
 
         setContent {
@@ -41,7 +42,6 @@ class LoginActivity : ComponentActivity() {
     }
 
     private fun navigateToMain() {
-        // Change MainActivity to HomeActivity here 👇
         val intent = Intent(this, HomeActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
