@@ -2,6 +2,7 @@ package com.example.findit.data.repository
 
 import com.example.findit.data.model.Claim
 import com.example.findit.data.model.LostItem
+import com.example.findit.data.model.Notification
 import com.example.findit.data.remote.FirebaseRefs
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.Query
@@ -63,7 +64,29 @@ class ClaimRepository {
                             createdAt = now,
                             updatedAt = now
                         )
-                        docRef.set(finalClaim)
+
+                        val firestore = FirebaseRefs.firestore
+                        val notifId = "${docRef.id}_received"
+                        val notifRef = firestore.collection(FirebaseRefs.USERS_COLLECTION)
+                            .document(item.userId)
+                            .collection(FirebaseRefs.NOTIFICATIONS_SUBCOLLECTION)
+                            .document(notifId)
+
+                        val notification = Notification(
+                            id = notifId,
+                            userId = item.userId,
+                            claimId = docRef.id,
+                            type = Notification.CLAIM_RECEIVED,
+                            title = "Nouvelle réclamation",
+                            message = "${finalClaim.claimantName.ifBlank { "Un étudiant" }} a réclamé votre objet : ${item.titre}",
+                            isRead = false,
+                            createdAt = now
+                        )
+
+                        val batch = firestore.batch()
+                        batch.set(docRef, finalClaim)
+                        batch.set(notifRef, notification)
+                        batch.commit()
                             .addOnSuccessListener { onResult(true, null, docRef.id) }
                             .addOnFailureListener { e -> onResult(false, e.localizedMessage, null) }
                     }
@@ -149,12 +172,53 @@ class ClaimRepository {
                     "statut" to "RESTITUE",
                     "updatedAt" to now
                 ))
+
+                // Notification for approved claim
+                val approvedNotifId = "${claim.id}_approved"
+                val approvedNotifRef = firestore.collection(FirebaseRefs.USERS_COLLECTION)
+                    .document(claim.claimantId)
+                    .collection(FirebaseRefs.NOTIFICATIONS_SUBCOLLECTION)
+                    .document(approvedNotifId)
+                val approvedNotification = Notification(
+                    id = approvedNotifId,
+                    userId = claim.claimantId,
+                    claimId = claim.id,
+                    type = Notification.CLAIM_APPROVED,
+                    title = "Réclamation acceptée",
+                    message = "Votre réclamation pour l'objet '${claim.itemTitle}' a été acceptée !",
+                    isRead = false,
+                    createdAt = now
+                )
+                batch.set(approvedNotifRef, approvedNotification)
+
                 pending.documents.forEach { doc ->
                     if (doc.id != claim.id) {
                         batch.update(doc.reference, mapOf(
                             "status" to Claim.STATUS_REJECTED,
                             "updatedAt" to now
                         ))
+
+                        // Notification for automatically rejected claim
+                        val otherClaimantId = doc.getString("claimantId") ?: ""
+                        val itemTitle = doc.getString("itemTitle") ?: claim.itemTitle
+                        if (otherClaimantId.isNotBlank()) {
+                            val rejectedNotifId = "${doc.id}_rejected"
+                            val rejectedNotifRef = firestore.collection(FirebaseRefs.USERS_COLLECTION)
+                                .document(otherClaimantId)
+                                .collection(FirebaseRefs.NOTIFICATIONS_SUBCOLLECTION)
+                                .document(rejectedNotifId)
+                            val rejectedNotification = Notification(
+                                id = rejectedNotifId,
+                                userId = otherClaimantId,
+                                claimId = doc.id,
+                                type = Notification.CLAIM_REJECTED,
+                                title = "Réclamation refusée",
+                                message = "Votre réclamation pour l'objet '$itemTitle' a été refusée.",
+                                isRead = false,
+                                createdAt = now
+                            )
+                            batch.set(rejectedNotifRef, rejectedNotification)
+                        }
                     }
                 }
 
@@ -171,11 +235,34 @@ class ClaimRepository {
             onResult(false, "Action non autorisée")
             return
         }
-        claimsCollection.document(claim.id)
-            .update(
-                "status", Claim.STATUS_REJECTED,
-                "updatedAt", System.currentTimeMillis()
-            )
+        val firestore = FirebaseRefs.firestore
+        val claimRef = claimsCollection.document(claim.id)
+        val now = System.currentTimeMillis()
+
+        val notifId = "${claim.id}_rejected"
+        val notifRef = firestore.collection(FirebaseRefs.USERS_COLLECTION)
+            .document(claim.claimantId)
+            .collection(FirebaseRefs.NOTIFICATIONS_SUBCOLLECTION)
+            .document(notifId)
+        val notification = Notification(
+            id = notifId,
+            userId = claim.claimantId,
+            claimId = claim.id,
+            type = Notification.CLAIM_REJECTED,
+            title = "Réclamation refusée",
+            message = "Votre réclamation pour l'objet '${claim.itemTitle}' a été refusée.",
+            isRead = false,
+            createdAt = now
+        )
+
+        val batch = firestore.batch()
+        batch.update(claimRef, mapOf(
+            "status" to Claim.STATUS_REJECTED,
+            "updatedAt" to now
+        ))
+        batch.set(notifRef, notification)
+
+        batch.commit()
             .addOnSuccessListener { onResult(true, null) }
             .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
     }
