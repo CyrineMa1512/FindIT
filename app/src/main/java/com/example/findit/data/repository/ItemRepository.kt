@@ -7,9 +7,11 @@ import com.cloudinary.android.callback.ErrorInfo
 import com.cloudinary.android.callback.UploadCallback
 import com.example.findit.data.model.LostItem
 import com.example.findit.data.remote.FirebaseRefs
+import com.google.firebase.auth.FirebaseAuth
 
 class ItemRepository {
     private val itemsCollection = FirebaseRefs.firestore.collection(FirebaseRefs.ITEMS_COLLECTION)
+    private val auth = FirebaseAuth.getInstance()
 
     fun getItems(onResult: (List<LostItem>, String?) -> Unit) {
         itemsCollection.get()
@@ -25,9 +27,15 @@ class ItemRepository {
     }
 
     fun addItem(item: LostItem, onResult: (Boolean, String?) -> Unit) {
+        val resolvedUserId = item.userId.ifBlank { auth.currentUser?.uid ?: "" }
+        if (resolvedUserId.isBlank()) {
+            onResult(false, "Utilisateur non connecté")
+            return
+        }
+
         val docRef = itemsCollection.document()
-        val itemWithId = item.copy(id = docRef.id)
-        docRef.set(itemWithId)
+        val itemWithIdAndUser = item.copy(id = docRef.id, userId = resolvedUserId)
+        docRef.set(itemWithIdAndUser)
             .addOnSuccessListener { onResult(true, null) }
             .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
     }
@@ -53,8 +61,15 @@ class ItemRepository {
         imageUri: Uri?,
         onResult: (Boolean, String?) -> Unit
     ) {
+        val resolvedUserId = item.userId.ifBlank { auth.currentUser?.uid ?: "" }
+        if (resolvedUserId.isBlank()) {
+            onResult(false, "Utilisateur non connecté")
+            return
+        }
+        val validatedItem = item.copy(userId = resolvedUserId)
+
         if (imageUri == null) {
-            addItem(item, onResult)
+            addItem(validatedItem, onResult)
             return
         }
 
@@ -78,7 +93,7 @@ class ItemRepository {
                         Log.d("ItemRepository", "Cloudinary upload success: secure_url = $secureUrl")
 
                         if (!secureUrl.isNullOrBlank()) {
-                            val updatedItem = item.copy(photoUrl = secureUrl)
+                            val updatedItem = validatedItem.copy(photoUrl = secureUrl)
                             val docRef = itemsCollection.document()
                             val finalItem = updatedItem.copy(id = docRef.id)
 
