@@ -4,10 +4,15 @@ import com.example.findit.data.model.User
 import com.example.findit.data.remote.FirebaseRefs
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.SetOptions
 
 class AuthRepository {
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
     private val firestore = FirebaseRefs.firestore
+
+    companion object {
+        const val PUBLIC_PROFILES_COLLECTION = "publicProfiles"
+    }
 
     fun getCurrentUser(): FirebaseUser? = auth.currentUser
 
@@ -32,7 +37,8 @@ class AuthRepository {
     }
 
     /**
-     * Complete signUp with user profile creation in Cloud Firestore ("users" collection).
+     * Complete signUp with user profile creation in Cloud Firestore ("users" collection)
+     * and synchronized public profile in "publicProfiles".
      * Strictly forces role to "etudiant" for self-registering users.
      */
     fun signUp(
@@ -55,9 +61,12 @@ class AuthRepository {
                 }
 
                 val uid = user.uid
-                val fullName = "${firstName.trim()} ${lastName.trim()}".trim()
+                val trimmedFirstName = firstName.trim()
+                val trimmedLastName = lastName.trim()
+                val fullName = "$trimmedFirstName $trimmedLastName".trim()
 
                 val userDocRef = firestore.collection(FirebaseRefs.USERS_COLLECTION).document(uid)
+                val publicDocRef = firestore.collection(PUBLIC_PROFILES_COLLECTION).document(uid)
 
                 userDocRef.get()
                     .addOnSuccessListener { documentSnapshot ->
@@ -66,14 +75,25 @@ class AuthRepository {
                         } else {
                             val userData = hashMapOf(
                                 "uid" to uid,
-                                "firstName" to firstName.trim(),
-                                "lastName" to lastName.trim(),
+                                "firstName" to trimmedFirstName,
+                                "lastName" to trimmedLastName,
                                 "fullName" to fullName,
                                 "email" to cleanEmail,
                                 "role" to enforcedRole,
                                 "phone" to ""
                             )
-                            userDocRef.set(userData)
+                            val publicData = hashMapOf(
+                                "uid" to uid,
+                                "firstName" to trimmedFirstName,
+                                "lastName" to trimmedLastName,
+                                "phone" to ""
+                            )
+
+                            val batch = firestore.batch()
+                            batch.set(userDocRef, userData)
+                            batch.set(publicDocRef, publicData)
+
+                            batch.commit()
                                 .addOnSuccessListener {
                                     onResult(true, null)
                                 }
@@ -124,6 +144,9 @@ class AuthRepository {
                     return@addOnSuccessListener
                 }
 
+                // Ensure public profile exists for existing/legacy accounts when owner loads profile
+                ensurePublicProfileSynced(uid, user.firstName, user.lastName, user.phone)
+
                 onResult(user, null, false)
             }
             .addOnFailureListener { e ->
@@ -133,8 +156,50 @@ class AuthRepository {
     }
 
     /**
-     * Updates only the phone field in the specified user's Firestore profile document,
-     * verifying that the authenticated user's UID matches expectedUid.
+     * Fetches public contact profile for any student strictly from /publicProfiles/{uid}.
+     */
+    fun fetchPublicProfile(uid: String, onResult: (User?, String?) -> Unit) {
+        if (uid.isBlank()) {
+            onResult(null, "Identifiant de reporter invalide.")
+            return
+        }
+
+        val publicRef = firestore.collection(PUBLIC_PROFILES_COLLECTION).document(uid)
+        publicRef.get()
+            .addOnSuccessListener { doc ->
+                if (doc.exists()) {
+                    val firstName = doc.getString("firstName") ?: ""
+                    val lastName = doc.getString("lastName") ?: ""
+                    val phone = doc.getString("phone") ?: ""
+                    val user = User(uid = uid, firstName = firstName, lastName = lastName, phone = phone)
+                    onResult(user, null)
+                } else {
+                    onResult(null, "Le profil public du reporter n'est pas encore disponible.")
+                }
+            }
+            .addOnFailureListener { e ->
+                onResult(null, e.localizedMessage ?: "Erreur réseau lors de la récupération du profil public.")
+            }
+    }
+
+    private fun ensurePublicProfileSynced(uid: String, firstName: String, lastName: String, phone: String) {
+        val publicRef = firestore.collection(PUBLIC_PROFILES_COLLECTION).document(uid)
+        publicRef.get().addOnSuccessListener { doc ->
+            if (!doc.exists()) {
+                val publicData = hashMapOf(
+                    "uid" to uid,
+                    "firstName" to firstName,
+                    "lastName" to lastName,
+                    "phone" to phone
+                )
+                publicRef.set(publicData)
+            }
+        }
+    }
+
+    /**
+     * Updates only the phone field in the specified user's Firestore profile document
+     * and synchronized public profile document, verifying that the authenticated user's UID matches expectedUid.
      */
     fun updatePhoneNumber(expectedUid: String, phone: String, onResult: (Boolean, String?) -> Unit) {
         val currentUser = auth.currentUser
@@ -151,8 +216,13 @@ class AuthRepository {
 
         val cleanPhone = phone.trim()
         val userDocRef = firestore.collection(FirebaseRefs.USERS_COLLECTION).document(authUid)
+        val publicDocRef = firestore.collection(PUBLIC_PROFILES_COLLECTION).document(authUid)
 
-        userDocRef.update("phone", cleanPhone)
+        val batch = firestore.batch()
+        batch.update(userDocRef, "phone", cleanPhone)
+        batch.set(publicDocRef, mapOf("phone" to cleanPhone, "uid" to authUid), SetOptions.merge())
+
+        batch.commit()
             .addOnSuccessListener {
                 onResult(true, null)
             }

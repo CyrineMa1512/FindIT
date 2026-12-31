@@ -105,6 +105,20 @@ service cloud.firestore {
       }
     }
 
+    // --- PUBLIC PROFILES ---
+    match /publicProfiles/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId)
+      && request.resource.data.uid == userId
+      && request.resource.data.keys().hasAll(['uid', 'firstName', 'lastName', 'phone'])
+      && request.resource.data.keys().hasOnly(['uid', 'firstName', 'lastName', 'phone'])
+      && request.resource.data.uid is string
+      && request.resource.data.firstName is string
+      && request.resource.data.lastName is string
+      && request.resource.data.phone is string;
+      allow delete: if false;
+    }
+
     // --- OBJETS (items) ---
     match /objets/{itemId} {
       allow read: if isAuthenticated();

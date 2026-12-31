@@ -29,6 +29,7 @@ import coil.compose.AsyncImage
 import com.example.findit.data.model.LostItem
 import com.example.findit.ui.claims.ClaimViewModel
 import com.example.findit.ui.theme.rememberFindItColors
+import com.example.findit.viewmodel.ReporterContactViewModel
 import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,8 +46,12 @@ fun ItemDetailScreen(
     val claimViewModel = remember { ClaimViewModel() }
     val claimState by claimViewModel.uiState.collectAsState()
 
+    val reporterContactViewModel = remember { ReporterContactViewModel() }
+    val reporterContactState by reporterContactViewModel.uiState.collectAsState()
+
     var showClaimDialog by remember { mutableStateOf(false) }
     var claimMessage by remember { mutableStateOf("") }
+    var showContactDialog by remember { mutableStateOf(false) }
 
     val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     val formattedDate = dateFormatter.format(Date(item.date))
@@ -215,7 +220,11 @@ fun ItemDetailScreen(
             }
 
             Button(
-                onClick = { /* TODO: Contact */ },
+                onClick = {
+                    reporterContactViewModel.clearState()
+                    showContactDialog = true
+                    reporterContactViewModel.loadReporterProfile(item.userId)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
@@ -288,6 +297,73 @@ fun ItemDetailScreen(
             }
         )
     }
+
+    // --- CONTACT REPORTER DIALOG ---
+    if (showContactDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showContactDialog = false
+                reporterContactViewModel.clearState()
+            },
+            containerColor = colors.surface,
+            title = {
+                Text("Contact Reporter", fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            },
+            text = {
+                Column {
+                    when {
+                        reporterContactState.isLoading -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(120.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = colors.brandPink)
+                            }
+                        }
+                        reporterContactState.errorMessage != null -> {
+                            Text(
+                                text = reporterContactState.errorMessage ?: "Erreur de chargement",
+                                color = Color.Red,
+                                fontSize = 14.sp
+                            )
+                        }
+                        reporterContactState.reporterUser != null -> {
+                            val user = reporterContactState.reporterUser!!
+                            val firstName = user.firstName.ifBlank { "Non renseigné" }
+                            val lastName = user.lastName.ifBlank { "Non renseigné" }
+                            val phone = user.phone.ifBlank { "Not provided" }
+
+                            Text(
+                                text = "Informations de contact du reporter :",
+                                fontSize = 13.sp,
+                                color = colors.textMuted
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            ContactInfoRow(label = "First name", value = firstName, colors = colors)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            ContactInfoRow(label = "Last name", value = lastName, colors = colors)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            ContactInfoRow(label = "Phone number", value = phone, colors = colors)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showContactDialog = false
+                        reporterContactViewModel.clearState()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandDarkPink),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Close", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -311,5 +387,20 @@ fun InfoCard(
             Spacer(modifier = Modifier.height(2.dp))
             Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
         }
+    }
+}
+
+@Composable
+private fun ContactInfoRow(
+    label: String,
+    value: String,
+    colors: com.example.findit.ui.theme.FindItColors
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = label, fontSize = 14.sp, color = colors.textMuted, fontWeight = FontWeight.Medium)
+        Text(text = value, fontSize = 14.sp, color = colors.textPrimary, fontWeight = FontWeight.Bold)
     }
 }
