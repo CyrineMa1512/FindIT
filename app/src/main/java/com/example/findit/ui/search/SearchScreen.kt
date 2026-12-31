@@ -38,7 +38,8 @@ import java.util.Locale
 fun SearchScreen(
     isDarkMode: Boolean,
     selectedTab: Int,
-    onTabSelected: (Int) -> Unit
+    onTabSelected: (Int) -> Unit,
+    onNotificationClick: () -> Unit = {}
 ) {
     val colors = rememberFindItColors(isDarkMode)
     val repository = remember { ItemRepository() }
@@ -106,7 +107,7 @@ fun SearchScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Find an Item", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                    IconButton(onClick = { /* TODO */ }) {
+                    IconButton(onClick = onNotificationClick) {
                         Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = colors.brandDarkPink)
                     }
                 }

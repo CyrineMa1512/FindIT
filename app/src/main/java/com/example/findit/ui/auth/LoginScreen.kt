@@ -22,7 +22,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,8 +49,8 @@ fun LoginScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(uiState.isAuthSuccess) {
-        if (uiState.isAuthSuccess) {
+    LaunchedEffect(uiState.isAuthSuccess, uiState.isProfileValid) {
+        if (uiState.isAuthSuccess && uiState.isProfileValid) {
             onLoginSuccess()
         }
     }
@@ -191,10 +190,10 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            enabled = !uiState.isLoading,
+            enabled = !uiState.isLoading && !uiState.isProfileLoading,
             shape = RoundedCornerShape(12.dp)
         ) {
-            if (uiState.isLoading) {
+            if (uiState.isLoading || uiState.isProfileLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     color = MaterialTheme.colorScheme.onPrimary,

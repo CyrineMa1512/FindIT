@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,19 +25,46 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.findit.data.model.User
 import com.example.findit.ui.theme.rememberFindItColors
 
 @Composable
 fun ProfileScreen(
     isDarkMode: Boolean = false,
     onDarkModeToggle: (Boolean) -> Unit = {},
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    currentUser: User? = null,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    isPhoneUpdating: Boolean = false,
+    successMessage: String? = null,
+    onUpdatePhone: (String) -> Unit = {}
 ) {
     val colors = rememberFindItColors(isDarkMode)
     var notificationsEnabled by remember { mutableStateOf(true) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+
+    var phoneInput by remember { mutableStateOf("") }
+    var isDirty by remember { mutableStateOf(false) }
+    var previousIsPhoneUpdating by remember { mutableStateOf(isPhoneUpdating) }
+
+    LaunchedEffect(currentUser?.phone) {
+        if (!isDirty) {
+            phoneInput = currentUser?.phone ?: ""
+        }
+    }
+
+    LaunchedEffect(isPhoneUpdating, successMessage) {
+        if (previousIsPhoneUpdating && !isPhoneUpdating && successMessage != null) {
+            phoneInput = currentUser?.phone ?: ""
+            isDirty = false
+        }
+        previousIsPhoneUpdating = isPhoneUpdating
+    }
 
     Column(
         modifier = Modifier
@@ -55,15 +84,152 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // USER INFO CARD (Pink Card)
-        ProfileUserCard(
-            name = "Syrine Manai",
-            email = "syrine.manai@campus.edu",
-            initial = "S",
-            cardColor = colors.brandPink,
-            avatarBg = colors.surface,
-            avatarTextColor = colors.textPrimary
-        )
+        // Error message if any
+        errorMessage?.let { error ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Text(
+                    text = error,
+                    modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
+
+        // USER INFO CARD (Pink Card) - No fabricated identity fallbacks
+        if (isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(colors.brandPink),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Color.White)
+            }
+        } else if (currentUser != null) {
+            val fullName = currentUser.fullName.ifBlank {
+                "${currentUser.firstName} ${currentUser.lastName}".trim()
+            }.ifBlank { currentUser.email }
+
+            val email = currentUser.email
+            val role = currentUser.role
+            val initial = currentUser.firstName.firstOrNull()?.uppercaseChar()?.toString()
+                ?: currentUser.email.firstOrNull()?.uppercaseChar()?.toString()
+                ?: "U"
+
+            ProfileUserCard(
+                name = fullName,
+                email = email,
+                role = role,
+                initial = initial,
+                cardColor = colors.brandPink,
+                avatarBg = colors.surface,
+                avatarTextColor = colors.textPrimary
+            )
+        } else {
+            // Explicit unavailable-profile state (no fallback identity data)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(colors.surface)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Profil non disponible ou session expirée.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // PHONE NUMBER EDITING CARD
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    text = "Numéro de téléphone",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Ajoutez ou modifiez votre numéro pour être contacté facilement.",
+                    fontSize = 12.sp,
+                    color = colors.textMuted
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = phoneInput,
+                    onValueChange = {
+                        phoneInput = it
+                        isDirty = true
+                    },
+                    label = { Text("Téléphone") },
+                    placeholder = { Text("Ex: +216 20 123 456") },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = colors.brandDarkPink) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    enabled = !isPhoneUpdating
+                )
+
+                successMessage?.let { msg ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = msg,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = { onUpdatePhone(phoneInput) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    enabled = !isPhoneUpdating && currentUser != null,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
+                ) {
+                    if (isPhoneUpdating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Enregistrer le téléphone",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -217,7 +383,7 @@ fun ProfileScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showLogoutDialog = false
-                    onLogoutClick() // Triggers the logout intent from HomeActivity
+                    onLogoutClick()
                 }) {
                     Text("Logout", color = colors.brandPink, fontWeight = FontWeight.Bold)
                 }
@@ -235,6 +401,7 @@ fun ProfileScreen(
 private fun ProfileUserCard(
     name: String,
     email: String,
+    role: String,
     initial: String,
     cardColor: Color,
     avatarBg: Color,
@@ -294,6 +461,22 @@ private fun ProfileUserCard(
                     text = email,
                     fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.9f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Role Badge
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White.copy(alpha = 0.2f)
+            ) {
+                Text(
+                    text = "Rôle : $role",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }

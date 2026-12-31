@@ -47,8 +47,8 @@ fun RegisterScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(uiState.isAuthSuccess) {
-        if (uiState.isAuthSuccess) {
+    LaunchedEffect(uiState.isAuthSuccess, uiState.isProfileValid) {
+        if (uiState.isAuthSuccess && uiState.isProfileValid) {
             onRegisterSuccess()
         }
     }
@@ -201,10 +201,10 @@ fun RegisterScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            enabled = !uiState.isLoading,
+            enabled = !uiState.isLoading && !uiState.isProfileLoading,
             shape = RoundedCornerShape(12.dp)
         ) {
-            if (uiState.isLoading) {
+            if (uiState.isLoading || uiState.isProfileLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     color = MaterialTheme.colorScheme.onPrimary,
