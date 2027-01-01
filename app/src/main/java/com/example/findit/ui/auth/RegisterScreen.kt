@@ -1,5 +1,6 @@
 package com.example.findit.ui.auth
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,17 +10,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,6 +41,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.findit.ui.theme.rememberFindItColors
 import com.example.findit.viewmodel.AuthViewModel
 
 @Composable
@@ -43,9 +49,11 @@ fun RegisterScreen(
     viewModel: AuthViewModel,
     onNavigateToLogin: () -> Unit,
     onRegisterSuccess: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isDarkMode: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val colors = rememberFindItColors(isDarkMode)
 
     LaunchedEffect(uiState.isAuthSuccess, uiState.isProfileValid) {
         if (uiState.isAuthSuccess && uiState.isProfileValid) {
@@ -53,14 +61,31 @@ fun RegisterScreen(
         }
     }
 
+    val textFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = colors.surface,
+        unfocusedContainerColor = colors.surface,
+        focusedBorderColor = colors.brandPink,
+        unfocusedBorderColor = colors.divider,
+        focusedLabelColor = colors.brandDarkPink,
+        unfocusedLabelColor = colors.textMuted,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        focusedPlaceholderColor = colors.textMuted,
+        unfocusedPlaceholderColor = colors.textMuted
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .background(colors.background)
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp)
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        Spacer(modifier = Modifier.height(8.dp))
+
         // App Header / Branding
         Text(
             text = "Créer un compte",
@@ -68,7 +93,7 @@ fun RegisterScreen(
                 fontWeight = FontWeight.Bold,
                 fontSize = 30.sp
             ),
-            color = MaterialTheme.colorScheme.primary
+            color = colors.brandDarkPink
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -76,11 +101,11 @@ fun RegisterScreen(
         Text(
             text = "Rejoignez la communauté FindIt Campus",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colors.textMuted,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // Error message banner if any
         uiState.errorMessage?.let { error ->
@@ -91,7 +116,7 @@ fun RegisterScreen(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer
                 ),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
                     text = error,
@@ -109,6 +134,7 @@ fun RegisterScreen(
             label = { Text("Prénom") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            colors = textFieldColors,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
@@ -122,6 +148,7 @@ fun RegisterScreen(
             label = { Text("Nom") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            colors = textFieldColors,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
@@ -139,6 +166,7 @@ fun RegisterScreen(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next
             ),
+            colors = textFieldColors,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
@@ -160,10 +188,12 @@ fun RegisterScreen(
                 TextButton(onClick = { viewModel.togglePasswordVisibility() }) {
                     Text(
                         text = if (uiState.isPasswordVisible) "Masquer" else "Afficher",
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.brandDarkPink
                     )
                 }
             },
+            colors = textFieldColors,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
@@ -185,10 +215,12 @@ fun RegisterScreen(
                 TextButton(onClick = { viewModel.toggleConfirmPasswordVisibility() }) {
                     Text(
                         text = if (uiState.isConfirmPasswordVisible) "Masquer" else "Afficher",
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.brandDarkPink
                     )
                 }
             },
+            colors = textFieldColors,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
@@ -200,21 +232,23 @@ fun RegisterScreen(
             onClick = { viewModel.register() },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(56.dp),
             enabled = !uiState.isLoading && !uiState.isProfileLoading,
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(28.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
         ) {
             if (uiState.isLoading || uiState.isProfileLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = Color.White,
                     strokeWidth = 2.dp
                 )
             } else {
                 Text(
                     text = "S'inscrire",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
         }
@@ -229,7 +263,7 @@ fun RegisterScreen(
             Text(
                 text = "Déjà un compte ?",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = colors.textMuted
             )
             Spacer(modifier = Modifier.width(4.dp))
             TextButton(onClick = onNavigateToLogin) {
@@ -238,7 +272,7 @@ fun RegisterScreen(
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),
-                    color = MaterialTheme.colorScheme.primary
+                    color = colors.brandDarkPink
                 )
             }
         }

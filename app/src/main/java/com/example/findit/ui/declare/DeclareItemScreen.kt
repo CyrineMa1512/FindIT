@@ -1,12 +1,11 @@
 package com.example.findit.ui.declare
-
+import androidx.core.content.FileProvider
 import android.Manifest
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,11 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,10 +52,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -67,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -77,12 +81,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
+import com.example.findit.ui.theme.rememberFindItColors
+import org.maplibre.android.annotations.Marker
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.annotations.MarkerOptions
-import org.maplibre.android.annotations.Marker
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,8 +99,10 @@ fun DeclareItemScreen(
     viewModel: DeclareItemViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    editingItemId: String? = null
+    editingItemId: String? = null,
+    isDarkMode: Boolean = false
 ) {
+    val colors = rememberFindItColors(isDarkMode)
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
@@ -108,14 +115,12 @@ fun DeclareItemScreen(
         }
     }
 
-    // Launcher pour la Galerie d'images
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let { viewModel.onPhotoSelected(it) }
     }
 
-    // Launcher pour la Caméra
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean ->
@@ -124,7 +129,6 @@ fun DeclareItemScreen(
         }
     }
 
-    // Launcher pour la permission Caméra
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
@@ -137,7 +141,6 @@ fun DeclareItemScreen(
         }
     }
 
-    // Réaction au succès de publication / modification
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
             val msg = if (uiState.editingItemId != null) "Annonce modifiée avec succès !" else "Annonce publiée avec succès !"
@@ -146,62 +149,78 @@ fun DeclareItemScreen(
         }
     }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        focusedContainerColor = colors.surface,
+        unfocusedContainerColor = colors.surface,
+        focusedBorderColor = colors.brandPink,
+        unfocusedBorderColor = colors.divider,
+        focusedLabelColor = colors.brandDarkPink,
+        unfocusedLabelColor = colors.textMuted,
+        cursorColor = colors.brandPink
+    )
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = colors.background,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
                         text = if (uiState.editingItemId != null) "Modifier l'annonce" else "Publier une annonce",
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Retour"
+                            contentDescription = "Retour",
+                            tint = colors.textPrimary
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
+                windowInsets = WindowInsets(0)
             )
         }
     ) { innerPadding ->
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(colors.background)
                 .padding(innerPadding)
+                .statusBarsPadding()
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // Bannière d'erreur si présente
             uiState.errorMessage?.let { error ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
+                        containerColor = colors.brandPink.copy(alpha = 0.2f)
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
                         text = error,
                         modifier = Modifier.padding(14.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = Color(0xFFE53935),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
 
-            // 1. Choix du type : PERDU (LOST) ou TROUVÉ (FOUND)
             Text(
                 text = "Type d'annonce",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary,
                 modifier = Modifier.align(Alignment.Start)
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -219,8 +238,8 @@ fun DeclareItemScreen(
                         .weight(1f)
                         .height(48.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isLost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (isLost) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        containerColor = if (isLost) colors.brandPink else colors.surface,
+                        contentColor = if (isLost) Color.White else colors.textPrimary
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -239,8 +258,8 @@ fun DeclareItemScreen(
                         .weight(1f)
                         .height(48.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isFound) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (isFound) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                        containerColor = if (isFound) colors.brandYellow else colors.surface,
+                        contentColor = if (isFound) colors.yellowCardText else colors.textPrimary
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -256,7 +275,6 @@ fun DeclareItemScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // 2. Titre de l'objet
             OutlinedTextField(
                 value = uiState.title,
                 onValueChange = { viewModel.onTitleChange(it) },
@@ -265,12 +283,12 @@ fun DeclareItemScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                colors = fieldColors
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 3. Catégorie Dropdown
             ExposedDropdownMenuBox(
                 expanded = expandedCategory,
                 onExpandedChange = { expandedCategory = !expandedCategory },
@@ -285,7 +303,8 @@ fun DeclareItemScreen(
                     modifier = Modifier
                         .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable, true)
                         .fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors
                 )
 
                 ExposedDropdownMenu(
@@ -294,7 +313,7 @@ fun DeclareItemScreen(
                 ) {
                     viewModel.categories.forEach { category ->
                         DropdownMenuItem(
-                            text = { Text(category) },
+                            text = { Text(category, color = colors.textPrimary) },
                             onClick = {
                                 viewModel.onCategoryChange(category)
                                 expandedCategory = false
@@ -306,7 +325,6 @@ fun DeclareItemScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 4. Description détaillée
             OutlinedTextField(
                 value = uiState.description,
                 onValueChange = { viewModel.onDescriptionChange(it) },
@@ -315,12 +333,12 @@ fun DeclareItemScreen(
                 minLines = 3,
                 maxLines = 5,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                colors = fieldColors
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 5. Sélection de la Date
             val dateFormatter = remember { SimpleDateFormat("dd MMMM yyyy", Locale.FRENCH) }
             val formattedDate = dateFormatter.format(Date(uiState.dateMillis))
 
@@ -331,21 +349,22 @@ fun DeclareItemScreen(
                 label = { Text("Date d'événement *") },
                 trailingIcon = {
                     IconButton(onClick = { showDatePicker = true }) {
-                        Icon(Icons.Default.CalendarToday, contentDescription = "Choisir la date")
+                        Icon(Icons.Default.CalendarToday, contentDescription = "Choisir la date", tint = colors.brandDarkPink)
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { showDatePicker = true },
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                colors = fieldColors
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 6. Section Photo (Aperçu + Caméra & Galerie)
             Text(
                 text = "Photo de l'objet",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary,
                 modifier = Modifier.align(Alignment.Start)
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -353,13 +372,12 @@ fun DeclareItemScreen(
             val currentDisplayImage = uiState.photoUri ?: uiState.editingPhotoUrl
 
             if (currentDisplayImage != null) {
-                // Aperçu de la photo sélectionnée ou existante
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        .border(1.dp, colors.divider, RoundedCornerShape(12.dp))
                 ) {
                     AsyncImage(
                         model = currentDisplayImage,
@@ -377,57 +395,52 @@ fun DeclareItemScreen(
                         OutlinedButton(
                             onClick = { viewModel.clearPhoto() },
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                                containerColor = colors.surface.copy(alpha = 0.9f)
                             )
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Supprimer", tint = MaterialTheme.colorScheme.error)
+                            Icon(Icons.Default.Delete, contentDescription = "Supprimer", tint = Color(0xFFE53935))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Supprimer", color = MaterialTheme.colorScheme.error)
+                            Text("Supprimer", color = Color(0xFFE53935))
                         }
                     }
                 }
             } else {
-                // Choix Caméra ou Galerie
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedButton(
-                        onClick = {
-                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                        },
+                        onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Default.AddAPhoto, contentDescription = null)
+                        Icon(Icons.Default.AddAPhoto, contentDescription = null, tint = colors.brandDarkPink)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Caméra")
+                        Text("Caméra", color = colors.textPrimary)
                     }
 
                     OutlinedButton(
-                        onClick = {
-                            galleryLauncher.launch("image/*")
-                        },
+                        onClick = { galleryLauncher.launch("image/*") },
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Default.Image, contentDescription = null)
+                        Icon(Icons.Default.Image, contentDescription = null, tint = colors.brandDarkPink)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Galerie")
+                        Text("Galerie", color = colors.textPrimary)
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // 7. Localisation & OpenFreeMap / MapLibre
             Text(
                 text = "Localisation de l'objet",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary,
                 modifier = Modifier.align(Alignment.Start)
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -438,9 +451,10 @@ fun DeclareItemScreen(
                 label = { Text("Nom du lieu ou bâtiment *") },
                 placeholder = { Text("Ex: Bibliothèque centrale, Amphi A...") },
                 singleLine = true,
-                leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null, tint = colors.brandDarkPink) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                colors = fieldColors
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -452,26 +466,26 @@ fun DeclareItemScreen(
                     .height(48.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.Map, contentDescription = null)
+                Icon(Icons.Default.Map, contentDescription = null, tint = colors.brandDarkPink)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Choisir la position exacte sur OpenFreeMap")
+                Text("Choisir la position exacte sur OpenFreeMap", color = colors.textPrimary)
             }
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // 8. Bouton Principal "Publish / Update Item"
             Button(
                 onClick = { viewModel.publishItem() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
+                    .height(56.dp),
                 enabled = !uiState.isLoading,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink, contentColor = Color.White)
             ) {
                 if (uiState.isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = Color.White,
                         strokeWidth = 2.dp
                     )
                 } else {
@@ -487,7 +501,6 @@ fun DeclareItemScreen(
         }
     }
 
-    // Modal DatePicker
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = uiState.dateMillis)
         DatePickerDialog(
@@ -499,12 +512,12 @@ fun DeclareItemScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("OK")
+                    Text("OK", color = colors.brandDarkPink, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Annuler")
+                    Text("Annuler", color = colors.textMuted)
                 }
             }
         ) {
@@ -512,7 +525,6 @@ fun DeclareItemScreen(
         }
     }
 
-    // Modal MapLibre Picker
     if (uiState.showMapPicker) {
         MapLibrePickerDialog(
             initialLat = uiState.latitude,
@@ -527,9 +539,6 @@ fun DeclareItemScreen(
     }
 }
 
-/**
- * Dialogue interactif MapLibre intégrant OpenFreeMap Liberty style sans clé API requise.
- */
 @Composable
 fun MapLibrePickerDialog(
     initialLat: Double,
@@ -544,9 +553,7 @@ fun MapLibrePickerDialog(
 
     val mapView = remember {
         org.maplibre.android.MapLibre.getInstance(context)
-        MapView(context).apply {
-            onCreate(null)
-        }
+        MapView(context).apply { onCreate(null) }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -563,61 +570,28 @@ fun MapLibrePickerDialog(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            try {
-                mapView.onDestroy()
-            } catch (e: Exception) {}
+            try { mapView.onDestroy() } catch (_: Exception) {}
         }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Sélectionner la position (OpenFreeMap)",
-                style = MaterialTheme.typography.titleMedium
-            )
-        },
+        title = { Text("Sélectionner la position (OpenFreeMap)", style = MaterialTheme.typography.titleMedium) },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(360.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                ) {
-                    AndroidView(
-                        factory = { mapView },
-                        modifier = Modifier.fillMaxSize()
-                    ) { view ->
+            Column(modifier = Modifier.fillMaxWidth().height(360.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp))) {
+                    AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize()) { view ->
                         view.getMapAsync { map ->
-                            map.setStyle(
-                                Style.Builder()
-                                    .fromUri("https://tiles.openfreemap.org/styles/liberty")
-                            ) { _ ->
+                            map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { _ ->
                                 val target = LatLng(selectedLat, selectedLng)
-                                map.cameraPosition = CameraPosition.Builder()
-                                    .target(target)
-                                    .zoom(14.0)
-                                    .build()
+                                map.cameraPosition = CameraPosition.Builder().target(target).zoom(14.0).build()
 
                                 var currentMarker: Marker? = null
-                                currentMarker = map.addMarker(
-                                    MarkerOptions()
-                                        .position(target)
-                                        .title("Position sélectionnée")
-                                )
+                                currentMarker = map.addMarker(MarkerOptions().position(target).title("Position sélectionnée"))
 
                                 map.addOnMapClickListener { point ->
                                     currentMarker?.let { map.removeMarker(it) }
-                                    currentMarker = map.addMarker(
-                                        MarkerOptions()
-                                            .position(point)
-                                            .title("Position sélectionnée")
-                                    )
+                                    currentMarker = map.addMarker(MarkerOptions().position(point).title("Position sélectionnée"))
                                     selectedLat = point.latitude
                                     selectedLng = point.longitude
                                     true
@@ -631,44 +605,24 @@ fun MapLibrePickerDialog(
 
                 Text(
                     text = "Lat: ${String.format("%.4f", selectedLat)}, Lng: ${String.format("%.4f", selectedLng)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    onConfirmLocation(selectedLat, selectedLng)
-                }
-            ) {
+            Button(onClick = { onConfirmLocation(selectedLat, selectedLng) }) {
                 Text("Confirmer la position")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Annuler")
-            }
+            TextButton(onClick = onDismiss) { Text("Annuler") }
         }
     )
 }
 
-/**
- * Création d'un URI temporaire sécurisé pour la capture photo via FileProvider.
- */
 private fun createTempImageUri(context: Context): Uri {
     val imagesDir = File(context.cacheDir, "images")
-    if (!imagesDir.exists()) {
-        imagesDir.mkdirs()
-    }
-    val file = File.createTempFile(
-        "JPEG_${System.currentTimeMillis()}_",
-        ".jpg",
-        imagesDir
-    )
-    return FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        file
-    )
+    if (!imagesDir.exists()) imagesDir.mkdirs()
+    val file = File.createTempFile("JPEG_${System.currentTimeMillis()}_", ".jpg", imagesDir)
+    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 }

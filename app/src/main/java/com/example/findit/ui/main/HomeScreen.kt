@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -38,6 +39,7 @@ import com.example.findit.ui.theme.rememberFindItColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.layout.statusBarsPadding
 
 @Composable
 fun HomeScreen(
@@ -73,13 +75,14 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .statusBarsPadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 100.dp)
+                .padding(top = 8.dp, bottom = 100.dp)
         ) {
             // HEADER
             HeaderSection(
@@ -309,6 +312,12 @@ private fun BannerCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = Color(0x26C94F89),
+                spotColor = Color(0x26C94F89)
+            )
             .clip(RoundedCornerShape(28.dp))
             .background(bgColor)
             .padding(22.dp)
@@ -367,6 +376,12 @@ private fun ReportActionCard(
     Box(
         modifier = modifier
             .height(170.dp)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = Color(0x26C94F89),
+                spotColor = Color(0x26C94F89)
+            )
             .clip(RoundedCornerShape(28.dp))
             .background(backgroundColor)
             .clickable(onClick = onClick)
@@ -434,15 +449,16 @@ private fun HomeItemCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
-        Row(modifier = Modifier.padding(12.dp)) {
+        Row(modifier = Modifier.padding(16.dp)) {
             AsyncImage(
                 model = item.photoUrl,
                 contentDescription = item.titre,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(90.dp)
+                    .size(84.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.brandYellow)
             )
@@ -462,14 +478,14 @@ private fun HomeItemCard(
                     )
                     Surface(
                         color = if (item.type == "LOST") colors.brandPink else Color(0xFF4CAF50),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = if (item.type == "LOST") "Lost" else "Found",
                             color = Color.White,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -515,6 +531,12 @@ fun BottomNavigationBar(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(32.dp),
+                ambientColor = Color(0x26C94F89),
+                spotColor = Color(0x26C94F89)
+            )
             .clip(RoundedCornerShape(32.dp))
             .background(navBgColor)
             .padding(horizontal = 8.dp),

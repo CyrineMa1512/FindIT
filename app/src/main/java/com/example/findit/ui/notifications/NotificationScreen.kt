@@ -40,8 +40,9 @@ fun NotificationScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .statusBarsPadding()
             .padding(horizontal = 16.dp)
-            .padding(top = 16.dp, bottom = 24.dp)
+            .padding(top = 8.dp, bottom = 24.dp)
     ) {
         // --- HEADER ---
         Row(
@@ -228,8 +229,9 @@ fun NotificationCard(
             .fillMaxWidth()
             .then(if (isClickable) Modifier.clickable { onClick() } else Modifier),
         shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (notification.isRead) colors.surface else colors.brandPink.copy(alpha = 0.18f)
+            containerColor = if (notification.isRead) colors.surface else colors.brandPink.copy(alpha = 0.15f)
         )
     ) {
         Row(
@@ -238,7 +240,6 @@ fun NotificationCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.Top
         ) {
-            // Circular leading icon
             Box(
                 modifier = Modifier
                     .size(40.dp)

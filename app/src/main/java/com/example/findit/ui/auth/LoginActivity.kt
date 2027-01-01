@@ -18,6 +18,8 @@ class LoginActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        val isDarkMode = intent.getBooleanExtra("IS_DARK_MODE", false)
+
         // Auto-navigate to HomeActivity if user is authenticated and profile is validated
         if (viewModel.isUserLoggedIn()) {
             viewModel.checkExistingSessionAndLoadProfile {
@@ -26,11 +28,14 @@ class LoginActivity : ComponentActivity() {
         }
 
         setContent {
-            FindItTheme {
+            FindItTheme(darkTheme = isDarkMode) {
                 LoginScreen(
                     viewModel = viewModel,
+                    isDarkMode = isDarkMode,
                     onNavigateToRegister = {
-                        val intent = Intent(this, RegisterActivity::class.java)
+                        val intent = Intent(this, RegisterActivity::class.java).apply {
+                            putExtra("IS_DARK_MODE", isDarkMode)
+                        }
                         startActivity(intent)
                     },
                     onLoginSuccess = {

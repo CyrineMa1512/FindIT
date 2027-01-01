@@ -69,7 +69,6 @@ fun ItemDetailScreen(
     var showClaimDialog by remember { mutableStateOf(false) }
     var claimMessage by remember { mutableStateOf("") }
     var showContactDialog by remember { mutableStateOf(false) }
-
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -83,6 +82,7 @@ fun ItemDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .statusBarsPadding()
             .verticalScroll(scrollState)
             .padding(bottom = 32.dp)
     ) {
@@ -90,7 +90,7 @@ fun ItemDetailScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -215,7 +215,6 @@ fun ItemDetailScreen(
         // --- ACTION BUTTONS ---
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             if (isMyOwnItem) {
-                // Owner view: Edit Report (opens DeclareItemActivity in edit mode) & Delete Report
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -252,7 +251,6 @@ fun ItemDetailScreen(
                     }
                 }
             } else {
-                // Non-owner view: It's Mine! & Contact Reporter
                 if (item.status == "ACTIVE") {
                     Button(
                         onClick = {

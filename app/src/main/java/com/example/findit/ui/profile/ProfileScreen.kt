@@ -58,9 +58,10 @@ fun ProfileScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = 16.dp, bottom = 100.dp)
+            .padding(top = 8.dp, bottom = 100.dp)
     ) {
         // TITLE
         Text(
@@ -72,7 +73,6 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Error message if any
         errorMessage?.let { error ->
             Card(
                 modifier = Modifier
@@ -88,7 +88,6 @@ fun ProfileScreen(
             }
         }
 
-        // USER INFO CARD (Pink Card) - No fabricated identity fallbacks
         if (isLoading) {
             Box(
                 modifier = Modifier
@@ -121,7 +120,6 @@ fun ProfileScreen(
                 avatarTextColor = colors.textPrimary
             )
         } else {
-            // Explicit unavailable-profile state (no fallback identity data)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -143,7 +141,6 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // PHONE NUMBER EDITING CARD
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -218,7 +215,6 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // STATS CARDS ROW
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -241,14 +237,12 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // OPTIONS & SETTINGS LIST CARD
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = colors.surface)
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                // My Reports
                 ProfileOptionRow(
                     icon = Icons.Default.Inventory2,
                     title = "My reports",
@@ -266,7 +260,6 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = colors.divider)
 
-                // Notifications Toggle
                 ProfileOptionRow(
                     icon = Icons.Default.Notifications,
                     title = "Notifications",
@@ -286,7 +279,6 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = colors.divider)
 
-                // Dark Mode Toggle
                 ProfileOptionRow(
                     icon = Icons.Default.DarkMode,
                     title = "Dark Mode",
@@ -306,7 +298,6 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = colors.divider)
 
-                // Settings
                 ProfileOptionRow(
                     icon = Icons.Default.Settings,
                     title = "Settings",
@@ -328,7 +319,6 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // LOGOUT BUTTON
         Button(
             onClick = { showLogoutDialog = true },
             modifier = Modifier
@@ -359,7 +349,6 @@ fun ProfileScreen(
         }
     }
 
-    // LOGOUT CONFIRMATION DIALOG
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
@@ -403,7 +392,6 @@ private fun ProfileUserCard(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // White Avatar Circle
             Box(
                 modifier = Modifier
                     .size(68.dp)
@@ -421,7 +409,6 @@ private fun ProfileUserCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // User Name
             Text(
                 text = name,
                 fontSize = 22.sp,
@@ -431,7 +418,6 @@ private fun ProfileUserCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Email with icon
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -451,7 +437,6 @@ private fun ProfileUserCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Role Badge
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color.White.copy(alpha = 0.2f)

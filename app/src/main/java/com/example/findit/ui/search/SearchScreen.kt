@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -89,7 +90,11 @@ fun SearchScreen(
             onNotificationClick = onNotificationClick
         )
     } else {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
 
             Column(
                 modifier = Modifier
@@ -97,7 +102,7 @@ fun SearchScreen(
                     .background(colors.background)
                     .padding(horizontal = 16.dp)
             ) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // HEADER
                 Row(
@@ -410,6 +415,7 @@ fun SearchItemCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Row(modifier = Modifier.padding(16.dp)) {
@@ -419,7 +425,7 @@ fun SearchItemCard(
                 contentDescription = "Item Image",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(80.dp)
+                    .size(84.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.brandYellow)
             )
@@ -432,10 +438,12 @@ fun SearchItemCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onViewDetailsClick,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
+                    modifier = Modifier.height(40.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                 ) {
-                    Text("View Details", color = colors.surface)
+                    Text("View Details", color = colors.surface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }

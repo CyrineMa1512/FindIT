@@ -40,9 +40,10 @@ fun ClaimDetailsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .statusBarsPadding()
             .verticalScroll(scrollState)
             .padding(horizontal = 16.dp)
-            .padding(top = 16.dp, bottom = 24.dp)
+            .padding(top = 8.dp, bottom = 24.dp)
     ) {
         // --- HEADER ---
         Row(
@@ -84,6 +85,7 @@ fun ClaimDetailsScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
             colors = CardDefaults.cardColors(containerColor = colors.surface)
         ) {
             Row(
@@ -151,6 +153,7 @@ fun ClaimDetailsScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
             colors = CardDefaults.cardColors(containerColor = colors.brandYellow)
         ) {
             Column(
@@ -159,7 +162,6 @@ fun ClaimDetailsScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Row 1: Status
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -178,7 +180,7 @@ fun ClaimDetailsScreen(
                             Claim.STATUS_REJECTED -> colors.brandPink
                             else -> colors.surface
                         },
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = when (claim.status) {
@@ -186,18 +188,17 @@ fun ClaimDetailsScreen(
                                 Claim.STATUS_REJECTED -> "Rejected"
                                 else -> "Pending"
                             },
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = when (claim.status) {
                                 Claim.STATUS_APPROVED, Claim.STATUS_REJECTED -> Color.White
                                 else -> colors.yellowCardText
                             },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
 
-                // Row 2: Submitted
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -217,7 +218,6 @@ fun ClaimDetailsScreen(
                     )
                 }
 
-                // Row 3: Claimed by
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -258,7 +258,6 @@ fun ClaimDetailsScreen(
                     }
                 }
 
-                // Row 4: Published by
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

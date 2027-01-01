@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -50,7 +51,7 @@ fun MyItemsScreen(
     val currentUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
     val context = LocalContext.current
 
-    var tab by remember { mutableIntStateOf(0) } // 0 = Published by Me, 1 = My Claims
+    var tab by remember { mutableIntStateOf(0) }
     var myItems by remember { mutableStateOf<List<LostItem>>(emptyList()) }
     var myClaims by remember { mutableStateOf<List<Claim>>(emptyList()) }
     var incomingClaims by remember { mutableStateOf<Map<String, List<Claim>>>(emptyMap()) }
@@ -136,14 +137,18 @@ fun MyItemsScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.background)
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -158,7 +163,7 @@ fun MyItemsScreen(
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
-            // TABS
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -241,8 +246,14 @@ fun MyItemsScreen(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(24.dp),
+                        .height(56.dp)
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = RoundedCornerShape(28.dp),
+                            ambientColor = Color(0x26C94F89),
+                            spotColor = Color(0x26C94F89)
+                        ),
+                    shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
                 ) {
                     Text("+ Lost item", color = Color.White, fontWeight = FontWeight.Bold)
@@ -257,8 +268,14 @@ fun MyItemsScreen(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(24.dp),
+                        .height(56.dp)
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = RoundedCornerShape(28.dp),
+                            ambientColor = Color(0x26C94F89),
+                            spotColor = Color(0x26C94F89)
+                        ),
+                    shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.brandYellow)
                 ) {
                     Text("+ Found item", color = colors.yellowCardText, fontWeight = FontWeight.Bold)
@@ -290,10 +307,10 @@ private fun MyTab(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .height(44.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(if (isSelected) colors.brandPink else colors.surface)
-            .clickable { onClick() }
-            .padding(vertical = 12.dp),
+            .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -316,6 +333,7 @@ private fun PublishedItemCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -348,7 +366,7 @@ private fun PublishedItemCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (item.status == "ACTIVE") colors.yellowCardText else Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -405,6 +423,7 @@ private fun ClaimCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -435,7 +454,7 @@ private fun ClaimCard(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (claim.status == Claim.STATUS_PENDING) colors.yellowCardText else Color.White,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
