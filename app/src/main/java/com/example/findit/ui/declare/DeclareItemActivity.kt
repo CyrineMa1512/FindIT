@@ -15,13 +15,19 @@ class DeclareItemActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val initialType = intent.getStringExtra("ITEM_TYPE") ?: "LOST"
-        viewModel.onTypeChange(initialType)
+        val editingItemId = intent.getStringExtra("ITEM_ID")
+        if (!editingItemId.isNullOrBlank()) {
+            viewModel.loadItemForEdit(editingItemId)
+        } else {
+            val initialType = intent.getStringExtra("ITEM_TYPE") ?: "LOST"
+            viewModel.onTypeChange(initialType)
+        }
 
         setContent {
             FindItTheme(darkTheme = false) {
                 DeclareItemScreen(
                     viewModel = viewModel,
+                    editingItemId = editingItemId,
                     onNavigateBack = {
                         finish()
                     }

@@ -1,5 +1,7 @@
 package com.example.findit.ui.detail
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,10 +12,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CancelPresentation
 import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,13 +26,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.findit.data.model.Claim
 import com.example.findit.data.model.LostItem
+import com.example.findit.data.repository.ClaimRepository
+import com.example.findit.data.repository.ItemRepository
 import com.example.findit.ui.claims.ClaimViewModel
+import com.example.findit.ui.components.UnreadBellButton
+import com.example.findit.ui.declare.DeclareItemActivity
 import com.example.findit.ui.theme.rememberFindItColors
+import com.example.findit.utils.timeAgo
 import com.example.findit.viewmodel.ReporterContactViewModel
 import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
@@ -39,10 +51,15 @@ import java.util.Locale
 fun ItemDetailScreen(
     item: LostItem,
     onBackClick: () -> Unit,
-    currentUserId: String = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+    currentUserId: String = FirebaseAuth.getInstance().currentUser?.uid ?: "",
+    unreadCount: Int = 0,
+    onNotificationClick: () -> Unit = {}
 ) {
     val colors = rememberFindItColors()
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    val itemRepository = remember { ItemRepository() }
+
     val claimViewModel = remember { ClaimViewModel() }
     val claimState by claimViewModel.uiState.collectAsState()
 
@@ -52,6 +69,7 @@ fun ItemDetailScreen(
     var showClaimDialog by remember { mutableStateOf(false) }
     var claimMessage by remember { mutableStateOf("") }
     var showContactDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     val formattedDate = dateFormatter.format(Date(item.date))
@@ -64,6 +82,7 @@ fun ItemDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .statusBarsPadding()
             .verticalScroll(scrollState)
             .padding(bottom = 32.dp)
     ) {
@@ -71,7 +90,7 @@ fun ItemDetailScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -88,15 +107,10 @@ fun ItemDetailScreen(
 
             Text("Item Details", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
 
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(colors.surface),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = colors.brandDarkPink)
-            }
+            UnreadBellButton(
+                unreadCount = unreadCount,
+                onClick = onNotificationClick
+            )
         }
 
         // --- MAIN IMAGE ---
@@ -190,7 +204,7 @@ fun ItemDetailScreen(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.Person,
                     title = "Reported by",
-                    value = "Campus User",
+                    value = if (isMyOwnItem) "You" else "Campus User",
                     colors = colors
                 )
             }
@@ -200,42 +214,239 @@ fun ItemDetailScreen(
 
         // --- ACTION BUTTONS ---
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            if (!isMyOwnItem && item.status == "ACTIVE") {
+            if (isMyOwnItem) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val intent = Intent(context, DeclareItemActivity::class.java).apply {
+                                putExtra("ITEM_ID", item.id)
+                            }
+                            context.startActivity(intent)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.brandYellow)
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit", tint = colors.yellowCardText)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Edit Report", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.yellowCardText)
+                    }
+
+                    Button(
+                        onClick = { showDeleteDialog = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink.copy(alpha = 0.25f))
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFC62828))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Delete Report", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                    }
+                }
+            } else {
+                if (item.status == "ACTIVE") {
+                    Button(
+                        onClick = {
+                            claimMessage = ""
+                            claimViewModel.clearMessages()
+                            showClaimDialog = true
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.brandYellow)
+                    ) {
+                        Text("It's Mine! 🎒", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.yellowCardText)
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+
                 Button(
                     onClick = {
-                        claimMessage = ""
-                        claimViewModel.clearMessages()
-                        showClaimDialog = true
+                        reporterContactViewModel.clearState()
+                        showContactDialog = true
+                        reporterContactViewModel.loadReporterProfile(item.userId)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
                     shape = RoundedCornerShape(28.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandYellow)
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
                 ) {
-                    Text("It's Mine! 🎒", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.yellowCardText)
+                    Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = colors.surface)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Contact Reporter", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.surface)
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            Button(
-                onClick = {
-                    reporterContactViewModel.clearState()
-                    showContactDialog = true
-                    reporterContactViewModel.loadReporterProfile(item.userId)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
-            ) {
-                Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = colors.surface)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Contact Reporter", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.surface)
             }
         }
+
+        // --- CLAIM REQUESTS SECTION (OWNER ONLY) ---
+        if (isMyOwnItem) {
+            val claimRepository = remember { ClaimRepository() }
+            var claims by remember { mutableStateOf<List<Claim>>(emptyList()) }
+            var refreshClaimsTrigger by remember { mutableIntStateOf(0) }
+
+            LaunchedEffect(item.id, refreshClaimsTrigger) {
+                claimRepository.getPendingClaimsForItem(item.id) { list, _ ->
+                    claims = list
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(
+                    text = "Claim Requests (${claims.size})",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (claims.isEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = colors.brandYellow)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CancelPresentation,
+                                    contentDescription = null,
+                                    tint = colors.brandDarkPink,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "No one has claimed this item yet.",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.yellowCardText,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        claims.forEach { claim ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = colors.surface)
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = claim.claimantName.ifBlank { "Student" },
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = timeAgo(claim.createdAt),
+                                            fontSize = 12.sp,
+                                            color = colors.textMuted
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = claim.message,
+                                        fontSize = 13.sp,
+                                        color = colors.textMuted,
+                                        lineHeight = 18.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = {
+                                                claimRepository.approveClaim(claim) { success, _ ->
+                                                    if (success) refreshClaimsTrigger++
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink),
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(40.dp),
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) {
+                                            Text("Approve", fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                claimRepository.rejectClaim(claim) { success, _ ->
+                                                    if (success) refreshClaimsTrigger++
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(40.dp),
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) {
+                                            Text("Reject", fontSize = 13.sp, color = colors.brandDarkPink, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- DELETE CONFIRMATION DIALOG ---
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete report?", fontWeight = FontWeight.Bold) },
+            text = { Text("This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    itemRepository.deleteItem(item.id) { success, err ->
+                        if (success) {
+                            Toast.makeText(context, "Report deleted", Toast.LENGTH_SHORT).show()
+                            onBackClick()
+                        } else {
+                            Toast.makeText(context, err ?: "Failed to delete", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text("Delete", color = Color.Red, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     // --- CLAIM DIALOG ---

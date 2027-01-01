@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.example.findit.ui.main.HomeActivity // <-- CHANGED HERE
+import com.example.findit.ui.main.HomeActivity
 import com.example.findit.ui.theme.FindItTheme
 import com.example.findit.viewmodel.AuthViewModel
 
@@ -18,15 +18,17 @@ class RegisterActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        val isDarkMode = intent.getBooleanExtra("IS_DARK_MODE", false)
+
         setContent {
-            FindItTheme {
+            FindItTheme(darkTheme = isDarkMode) {
                 RegisterScreen(
                     viewModel = viewModel,
+                    isDarkMode = isDarkMode,
                     onNavigateToLogin = {
                         finish()
                     },
                     onRegisterSuccess = {
-                        // CHANGED HERE to point to HomeActivity
                         val intent = Intent(this, HomeActivity::class.java).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                         }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
@@ -18,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.findit.data.model.LostItem
 import com.example.findit.data.repository.ItemRepository
+import com.example.findit.ui.components.UnreadBellButton
 import com.example.findit.ui.detail.ItemDetailScreen
 import com.example.findit.ui.main.BottomNavigationBar
 import com.example.findit.ui.theme.rememberFindItColors
@@ -39,7 +40,8 @@ fun SearchScreen(
     isDarkMode: Boolean,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
-    onNotificationClick: () -> Unit = {}
+    onNotificationClick: () -> Unit = {},
+    unreadCount: Int = 0
 ) {
     val colors = rememberFindItColors(isDarkMode)
     val repository = remember { ItemRepository() }
@@ -51,7 +53,6 @@ fun SearchScreen(
     var selectedCategory by remember { mutableStateOf("All categories") }
     var locationFilter by remember { mutableStateOf("") }
 
-    // Date Picker States
     var showDatePicker by remember { mutableStateOf(false) }
     var selectedDateMillis by remember { mutableStateOf<Long?>(null) }
     val dateFormatter = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
@@ -59,7 +60,6 @@ fun SearchScreen(
     var allItems by remember { mutableStateOf<List<LostItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
-    // --- NEW: State to track the selected item for navigation ---
     var selectedItem by remember { mutableStateOf<LostItem?>(null) }
 
     LaunchedEffect(Unit) {
@@ -81,16 +81,20 @@ fun SearchScreen(
         matchesTab && matchesSearch && matchesCategory && matchesLocation
     }
 
-    // --- NEW: Navigation Logic (if item selected, show details) ---
     if (selectedItem != null) {
         ItemDetailScreen(
             item = selectedItem!!,
             onBackClick = { selectedItem = null },
-            currentUserId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
+            currentUserId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: "",
+            unreadCount = unreadCount,
+            onNotificationClick = onNotificationClick
         )
     } else {
-        // --- SHOW SEARCH SCREEN ---
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
 
             Column(
                 modifier = Modifier
@@ -98,7 +102,7 @@ fun SearchScreen(
                     .background(colors.background)
                     .padding(horizontal = 16.dp)
             ) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // HEADER
                 Row(
@@ -107,9 +111,11 @@ fun SearchScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Find an Item", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                    IconButton(onClick = onNotificationClick) {
-                        Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = colors.brandDarkPink)
-                    }
+                    UnreadBellButton(
+                        unreadCount = unreadCount,
+                        onClick = onNotificationClick,
+                        isDarkMode = isDarkMode
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -166,7 +172,6 @@ fun SearchScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // 1. REAL CATEGORY DROPDOWN MENU
                             Box(modifier = Modifier.weight(1f)) {
                                 var expanded by remember { mutableStateOf(false) }
                                 val categories = listOf("All categories", "Électronique", "Accessoires", "Documents", "Vêtements", "Autres")
@@ -197,7 +202,6 @@ fun SearchScreen(
                                     }
                                 }
 
-                                // The Dropdown Menu itself
                                 DropdownMenu(
                                     expanded = expanded,
                                     onDismissRequest = { expanded = false },
@@ -217,7 +221,6 @@ fun SearchScreen(
                                 }
                             }
 
-                            // 2. LOCATION INPUT
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -244,13 +247,11 @@ fun SearchScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // 3. DATE PICKER & CLEAR FILTERS
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Date Picker Pill
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -275,7 +276,6 @@ fun SearchScreen(
                                 }
                             }
 
-                            // Clear Filters Text
                             Text(
                                 text = "Clear filters",
                                 color = colors.brandDarkPink,
@@ -330,7 +330,6 @@ fun SearchScreen(
                         contentPadding = PaddingValues(bottom = 100.dp)
                     ) {
                         items(displayedItems) { item ->
-                            // --- NEW: Pass the click handler ---
                             SearchItemCard(
                                 item = item,
                                 colors = colors,
@@ -355,7 +354,6 @@ fun SearchScreen(
         }
     }
 
-    // --- THE CUSTOM PINK & YELLOW DATE PICKER DIALOG ---
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDateMillis)
         DatePickerDialog(
@@ -412,22 +410,22 @@ fun TabButton(text: String, isSelected: Boolean, onClick: () -> Unit, colors: co
 fun SearchItemCard(
     item: LostItem,
     colors: com.example.findit.ui.theme.FindItColors,
-    onViewDetailsClick: () -> Unit // <-- NEW PARAMETER
+    onViewDetailsClick: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Row(modifier = Modifier.padding(16.dp)) {
 
-            // THE REAL IMAGE LOADER
             AsyncImage(
                 model = item.photoUrl,
                 contentDescription = "Item Image",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(80.dp)
+                    .size(84.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.brandYellow)
             )
@@ -439,11 +437,13 @@ fun SearchItemCard(
                 Text(text = "${item.category} • ${item.lieu}", fontSize = 12.sp, color = colors.textMuted)
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
-                    onClick = onViewDetailsClick, // <-- UPDATED TO USE CALLBACK
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
+                    onClick = onViewDetailsClick,
+                    modifier = Modifier.height(40.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                 ) {
-                    Text("View Details", color = colors.surface)
+                    Text("View Details", color = colors.surface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }

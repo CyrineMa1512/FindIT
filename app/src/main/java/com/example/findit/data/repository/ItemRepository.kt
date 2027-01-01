@@ -53,6 +53,18 @@ class ItemRepository {
             .addOnFailureListener { e -> onResult(null, e.localizedMessage) }
     }
 
+    fun deleteItem(itemId: String, onResult: (Boolean, String?) -> Unit) {
+        itemsCollection.document(itemId).delete()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
+
+    fun updateItem(itemId: String, updatedFields: Map<String, Any>, onResult: (Boolean, String?) -> Unit) {
+        itemsCollection.document(itemId).update(updatedFields)
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
+
     /**
      * Publie une annonce avec photo envoyée vers Cloudinary (unsigned upload preset: findit_unsigned).
      */

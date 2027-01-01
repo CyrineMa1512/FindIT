@@ -39,7 +39,15 @@ class NotificationViewModel(
             if (error != null) {
                 _uiState.update { it.copy(isLoading = false, errorMessage = error) }
             } else {
-                _uiState.update { it.copy(isLoading = false, notifications = list, errorMessage = null) }
+                val unreadCount = list.count { !it.isRead }
+                _uiState.update { current ->
+                    current.copy(
+                        isLoading = false,
+                        notifications = list,
+                        errorMessage = null,
+                        successMessage = if (unreadCount == 0) null else current.successMessage
+                    )
+                }
             }
         }
     }

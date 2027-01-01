@@ -16,42 +16,73 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VolunteerActivism
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.findit.data.model.LostItem
+import com.example.findit.data.repository.ItemRepository
+import com.example.findit.ui.components.UnreadBellButton
 import com.example.findit.ui.declare.DeclareItemActivity
+import com.example.findit.ui.detail.ItemDetailScreen
 import com.example.findit.ui.theme.rememberFindItColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import androidx.compose.foundation.layout.statusBarsPadding
 
 @Composable
 fun HomeScreen(
     isDarkMode: Boolean = false,
     selectedTab: Int = 0,
     onTabSelected: (Int) -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {},
+    unreadCount: Int = 0,
+    onNotificationClick: () -> Unit = {}
 ) {
     val colors = rememberFindItColors(isDarkMode)
     val context = LocalContext.current
+
+    val repository = remember { ItemRepository() }
+    var items by remember { mutableStateOf<List<LostItem>>(emptyList()) }
+    var selectedItem by remember { mutableStateOf<LostItem?>(null) }
+
+    LaunchedEffect(Unit) {
+        repository.getItems { list, _ -> items = list }
+    }
+
+    if (selectedItem != null) {
+        ItemDetailScreen(
+            item = selectedItem!!,
+            onBackClick = { selectedItem = null },
+            unreadCount = unreadCount,
+            onNotificationClick = onNotificationClick
+        )
+        return
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .statusBarsPadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 100.dp)
+                .padding(top = 8.dp, bottom = 100.dp)
         ) {
             // HEADER
             HeaderSection(
@@ -60,7 +91,10 @@ fun HomeScreen(
                 textMuted = colors.textMuted,
                 brandPink = colors.brandPink,
                 profileBg = colors.surface,
-                iconTint = colors.textPrimary
+                iconTint = colors.textPrimary,
+                isDarkMode = isDarkMode,
+                unreadCount = unreadCount,
+                onNotificationClick = onNotificationClick
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -78,7 +112,6 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Lost Item Card
                 ReportActionCard(
                     modifier = Modifier.weight(1f),
                     title = "Report a Lost Item",
@@ -98,7 +131,6 @@ fun HomeScreen(
                     }
                 )
 
-                // Found Item Card
                 ReportActionCard(
                     modifier = Modifier.weight(1f),
                     title = "Report a Found Item",
@@ -119,17 +151,67 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // BROWSE RECENTLY FOUND ITEMS CARD
-            BrowseRecentlyFoundCard(
-                bgColor = colors.surface,
-                textColor = colors.textPrimary,
-                onClick = { }
+            // Recently Reported Items header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Recently Reported Items",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "See all",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.brandDarkPink,
+                    modifier = Modifier.clickable { onTabSelected(1) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            items.take(3).forEach { item ->
+                HomeItemCard(item = item, colors = colors, onViewDetails = { selectedItem = item })
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Recent Lost Items section
+            Text(
+                text = "Recent Lost Items",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
             )
+            Spacer(modifier = Modifier.height(12.dp))
+            items.filter { it.type == "LOST" }.take(3).forEach { item ->
+                HomeItemCard(item = item, colors = colors, onViewDetails = { selectedItem = item })
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Recent Found Items section
+            Text(
+                text = "Recent Found Items",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            items.filter { it.type == "FOUND" }.take(3).forEach { item ->
+                HomeItemCard(item = item, colors = colors, onViewDetails = { selectedItem = item })
+                Spacer(modifier = Modifier.height(12.dp))
+            }
         }
 
-        // FLOATING BOTTOM NAVIGATION BAR
         BottomNavigationBar(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -151,7 +233,10 @@ private fun HeaderSection(
     textMuted: Color,
     brandPink: Color,
     profileBg: Color,
-    iconTint: Color
+    iconTint: Color,
+    isDarkMode: Boolean,
+    unreadCount: Int,
+    onNotificationClick: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -159,7 +244,6 @@ private fun HeaderSection(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Circle Logo/Icon
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -192,21 +276,30 @@ private fun HeaderSection(
             }
         }
 
-        // Profile Avatar Button
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(profileBg)
-                .clickable(onClick = onProfileClick),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Person,
-                contentDescription = "Profile",
-                tint = iconTint,
-                modifier = Modifier.size(24.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            UnreadBellButton(
+                unreadCount = unreadCount,
+                onClick = onNotificationClick,
+                isDarkMode = isDarkMode
             )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(profileBg)
+                    .clickable(onClick = onProfileClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = "Profile",
+                    tint = iconTint,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }
@@ -219,6 +312,12 @@ private fun BannerCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = Color(0x26C94F89),
+                spotColor = Color(0x26C94F89)
+            )
             .clip(RoundedCornerShape(28.dp))
             .background(bgColor)
             .padding(22.dp)
@@ -250,7 +349,6 @@ private fun BannerCard(
                 )
             }
 
-            // Star Sparkle Decorative Icon
             Icon(
                 imageVector = Icons.Default.AutoAwesome,
                 contentDescription = null,
@@ -278,6 +376,12 @@ private fun ReportActionCard(
     Box(
         modifier = modifier
             .height(170.dp)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = Color(0x26C94F89),
+                spotColor = Color(0x26C94F89)
+            )
             .clip(RoundedCornerShape(28.dp))
             .background(backgroundColor)
             .clickable(onClick = onClick)
@@ -292,7 +396,6 @@ private fun ReportActionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                // Circle Icon
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -308,7 +411,6 @@ private fun ReportActionCard(
                     )
                 }
 
-                // Chevron Right
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
@@ -338,37 +440,79 @@ private fun ReportActionCard(
 }
 
 @Composable
-private fun BrowseRecentlyFoundCard(
-    bgColor: Color,
-    textColor: Color,
-    onClick: () -> Unit
+private fun HomeItemCard(
+    item: LostItem,
+    colors: com.example.findit.ui.theme.FindItColors,
+    onViewDetails: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(bgColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 18.dp)
+    val dateFormatter = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Browse recently found items",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = textColor
+        Row(modifier = Modifier.padding(16.dp)) {
+            AsyncImage(
+                model = item.photoUrl,
+                contentDescription = item.titre,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.brandYellow)
             )
-
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = textColor,
-                modifier = Modifier.size(24.dp)
-            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = item.titre,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        maxLines = 1
+                    )
+                    Surface(
+                        color = if (item.type == "LOST") colors.brandPink else Color(0xFF4CAF50),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (item.type == "LOST") "Lost" else "Found",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = item.description,
+                    fontSize = 12.sp,
+                    color = colors.textMuted,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${item.category} • ${item.lieu} • ${dateFormatter.format(Date(item.date))}",
+                    fontSize = 11.sp,
+                    color = colors.textMuted,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onViewDetails,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Text("View Details", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }
@@ -387,6 +531,12 @@ fun BottomNavigationBar(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(32.dp),
+                ambientColor = Color(0x26C94F89),
+                spotColor = Color(0x26C94F89)
+            )
             .clip(RoundedCornerShape(32.dp))
             .background(navBgColor)
             .padding(horizontal = 8.dp),
