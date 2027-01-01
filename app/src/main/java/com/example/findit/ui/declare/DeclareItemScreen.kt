@@ -93,13 +93,20 @@ import java.util.Locale
 fun DeclareItemScreen(
     viewModel: DeclareItemViewModel,
     onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    editingItemId: String? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
     var showDatePicker by remember { mutableStateOf(false) }
     var expandedCategory by remember { mutableStateOf(false) }
+
+    LaunchedEffect(editingItemId) {
+        if (!editingItemId.isNullOrBlank()) {
+            viewModel.loadItemForEdit(editingItemId)
+        }
+    }
 
     // Launcher pour la Galerie d'images
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -130,10 +137,11 @@ fun DeclareItemScreen(
         }
     }
 
-    // Réaction au succès de publication
+    // Réaction au succès de publication / modification
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
-            Toast.makeText(context, "Annonce publiée avec succès !", Toast.LENGTH_LONG).show()
+            val msg = if (uiState.editingItemId != null) "Annonce modifiée avec succès !" else "Annonce publiée avec succès !"
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             onNavigateBack()
         }
     }
@@ -144,7 +152,7 @@ fun DeclareItemScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Publier une annonce",
+                        text = if (uiState.editingItemId != null) "Modifier l'annonce" else "Publier une annonce",
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -342,8 +350,10 @@ fun DeclareItemScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (uiState.photoUri != null) {
-                // Aperçu de la photo sélectionnée
+            val currentDisplayImage = uiState.photoUri ?: uiState.editingPhotoUrl
+
+            if (currentDisplayImage != null) {
+                // Aperçu de la photo sélectionnée ou existante
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -352,7 +362,7 @@ fun DeclareItemScreen(
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                 ) {
                     AsyncImage(
-                        model = uiState.photoUri,
+                        model = currentDisplayImage,
                         contentDescription = "Aperçu de la photo",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
@@ -449,7 +459,7 @@ fun DeclareItemScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // 8. Bouton Principal "Publish Item"
+            // 8. Bouton Principal "Publish / Update Item"
             Button(
                 onClick = { viewModel.publishItem() },
                 modifier = Modifier
@@ -466,7 +476,7 @@ fun DeclareItemScreen(
                     )
                 } else {
                     Text(
-                        text = "Publier l'annonce",
+                        text = if (uiState.editingItemId != null) "Enregistrer les modifications" else "Publier l'annonce",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )

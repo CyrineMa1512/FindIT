@@ -1,5 +1,7 @@
 package com.example.findit.ui.detail
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,8 +35,10 @@ import coil.compose.AsyncImage
 import com.example.findit.data.model.Claim
 import com.example.findit.data.model.LostItem
 import com.example.findit.data.repository.ClaimRepository
+import com.example.findit.data.repository.ItemRepository
 import com.example.findit.ui.claims.ClaimViewModel
 import com.example.findit.ui.components.UnreadBellButton
+import com.example.findit.ui.declare.DeclareItemActivity
 import com.example.findit.ui.theme.rememberFindItColors
 import com.example.findit.utils.timeAgo
 import com.example.findit.viewmodel.ReporterContactViewModel
@@ -52,6 +57,9 @@ fun ItemDetailScreen(
 ) {
     val colors = rememberFindItColors()
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    val itemRepository = remember { ItemRepository() }
+
     val claimViewModel = remember { ClaimViewModel() }
     val claimState by claimViewModel.uiState.collectAsState()
 
@@ -61,6 +69,8 @@ fun ItemDetailScreen(
     var showClaimDialog by remember { mutableStateOf(false) }
     var claimMessage by remember { mutableStateOf("") }
     var showContactDialog by remember { mutableStateOf(false) }
+
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     val formattedDate = dateFormatter.format(Date(item.date))
@@ -205,13 +215,18 @@ fun ItemDetailScreen(
         // --- ACTION BUTTONS ---
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             if (isMyOwnItem) {
-                // Owner view: Edit Report & Delete Report
+                // Owner view: Edit Report (opens DeclareItemActivity in edit mode) & Delete Report
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Button(
-                        onClick = { /* TODO: Edit Report */ },
+                        onClick = {
+                            val intent = Intent(context, DeclareItemActivity::class.java).apply {
+                                putExtra("ITEM_ID", item.id)
+                            }
+                            context.startActivity(intent)
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp),
@@ -224,7 +239,7 @@ fun ItemDetailScreen(
                     }
 
                     Button(
-                        onClick = { /* TODO: Delete Report */ },
+                        onClick = { showDeleteDialog = true },
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp),
@@ -409,6 +424,31 @@ fun ItemDetailScreen(
                 }
             }
         }
+    }
+
+    // --- DELETE CONFIRMATION DIALOG ---
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete report?", fontWeight = FontWeight.Bold) },
+            text = { Text("This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    itemRepository.deleteItem(item.id) { success, err ->
+                        if (success) {
+                            Toast.makeText(context, "Report deleted", Toast.LENGTH_SHORT).show()
+                            onBackClick()
+                        } else {
+                            Toast.makeText(context, err ?: "Failed to delete", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text("Delete", color = Color.Red, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     // --- CLAIM DIALOG ---
