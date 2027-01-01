@@ -75,9 +75,15 @@ fun MainAppContainer(
     var seenIds by remember { mutableStateOf(setOf<String>()) }
     var isInitialLoaded by remember { mutableStateOf(false) }
 
+    // Populate notification queue for unread and new notifications
     LaunchedEffect(notificationState.isLoading, notificationState.errorMessage, notificationState.notifications) {
         val list = notificationState.notifications
-        if (!notificationState.isLoading && notificationState.errorMessage == null) {
+        if (list.isEmpty() && !notificationState.isLoading) {
+            isInitialLoaded = false
+            seenIds = emptySet()
+            currentBannerNotification = null
+            notificationQueue.clear()
+        } else if (!notificationState.isLoading && notificationState.errorMessage == null) {
             if (!isInitialLoaded) {
                 seenIds = list.map { it.id }.toSet()
                 isInitialLoaded = true
@@ -98,6 +104,28 @@ fun MainAppContainer(
                     }
                 }
             }
+        }
+    }
+
+    // Immediately clear banner or queue items when marked as read
+    LaunchedEffect(notificationState.notifications) {
+        val list = notificationState.notifications
+        if (currentBannerNotification != null) {
+            val matching = list.find { it.id == currentBannerNotification?.id }
+            if (matching == null || matching.isRead) {
+                currentBannerNotification = null
+            }
+        }
+        notificationQueue.removeAll { notif ->
+            list.find { it.id == notif.id }?.isRead == true
+        }
+    }
+
+    // Clear banner and queue when user opens NotificationScreen
+    LaunchedEffect(showNotifications) {
+        if (showNotifications) {
+            currentBannerNotification = null
+            notificationQueue.clear()
         }
     }
 

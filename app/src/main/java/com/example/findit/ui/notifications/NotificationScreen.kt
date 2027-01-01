@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,35 +74,6 @@ fun NotificationScreen(
                     color = colors.textPrimary
                 )
             }
-
-            if (unreadCount > 0) {
-                TextButton(
-                    onClick = { viewModel.markAllAsRead() },
-                    enabled = !uiState.isMarkingAllAsRead
-                ) {
-                    if (uiState.isMarkingAllAsRead) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = colors.brandDarkPink,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            Icons.Default.DoneAll,
-                            contentDescription = null,
-                            tint = colors.brandDarkPink,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Tout lire",
-                            color = colors.brandDarkPink,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
         }
 
         // --- SUB HEADER ROW ---
@@ -118,13 +88,21 @@ fun NotificationScreen(
                 fontSize = 13.sp
             )
             if (unreadCount > 0) {
-                Text(
-                    text = "Mark all as read",
-                    color = colors.brandDarkPink,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    modifier = Modifier.clickable { viewModel.markAllAsRead() }
-                )
+                if (uiState.isMarkingAllAsRead) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = colors.brandDarkPink,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = "Mark all as read",
+                        color = colors.brandDarkPink,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { viewModel.markAllAsRead() }
+                    )
+                }
             }
         }
 
