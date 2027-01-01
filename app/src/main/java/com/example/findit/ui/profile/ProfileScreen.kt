@@ -48,22 +48,10 @@ fun ProfileScreen(
     var notificationsEnabled by remember { mutableStateOf(true) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
-    var phoneInput by remember { mutableStateOf("") }
-    var isDirty by remember { mutableStateOf(false) }
-    var previousIsPhoneUpdating by remember { mutableStateOf(isPhoneUpdating) }
+    var phoneInput by remember(currentUser?.phone) { mutableStateOf(currentUser?.phone ?: "") }
 
     LaunchedEffect(currentUser?.phone) {
-        if (!isDirty) {
-            phoneInput = currentUser?.phone ?: ""
-        }
-    }
-
-    LaunchedEffect(isPhoneUpdating, successMessage) {
-        if (previousIsPhoneUpdating && !isPhoneUpdating && successMessage != null) {
-            phoneInput = currentUser?.phone ?: ""
-            isDirty = false
-        }
-        previousIsPhoneUpdating = isPhoneUpdating
+        phoneInput = currentUser?.phone ?: ""
     }
 
     Column(
@@ -178,10 +166,7 @@ fun ProfileScreen(
 
                 OutlinedTextField(
                     value = phoneInput,
-                    onValueChange = {
-                        phoneInput = it
-                        isDirty = true
-                    },
+                    onValueChange = { phoneInput = it },
                     label = { Text("Téléphone") },
                     placeholder = { Text("Ex: +216 20 123 456") },
                     singleLine = true,
@@ -205,11 +190,11 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Button(
-                    onClick = { onUpdatePhone(phoneInput) },
+                    onClick = { onUpdatePhone(phoneInput.trim()) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp),
-                    enabled = !isPhoneUpdating && currentUser != null,
+                    enabled = !isPhoneUpdating && phoneInput.isNotBlank() && phoneInput.trim() != (currentUser?.phone ?: ""),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
                 ) {

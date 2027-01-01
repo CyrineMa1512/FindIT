@@ -9,6 +9,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
@@ -16,15 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.findit.data.model.Notification
 import com.example.findit.ui.theme.rememberFindItColors
+import com.example.findit.utils.timeAgo
 import com.example.findit.viewmodel.NotificationViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun NotificationScreen(
@@ -33,7 +35,7 @@ fun NotificationScreen(
 ) {
     val colors = rememberFindItColors()
     val uiState by viewModel.uiState.collectAsState()
-    val dateFormatter = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()) }
+    val unreadCount = uiState.notifications.count { !it.isRead }
 
     Column(
         modifier = Modifier
@@ -74,7 +76,7 @@ fun NotificationScreen(
                 )
             }
 
-            if (uiState.notifications.any { !it.isRead }) {
+            if (unreadCount > 0) {
                 TextButton(
                     onClick = { viewModel.markAllAsRead() },
                     enabled = !uiState.isMarkingAllAsRead
@@ -101,6 +103,28 @@ fun NotificationScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // --- SUB HEADER ROW ---
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$unreadCount unread",
+                color = colors.textMuted,
+                fontSize = 13.sp
+            )
+            if (unreadCount > 0) {
+                Text(
+                    text = "Mark all as read",
+                    color = colors.brandDarkPink,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    modifier = Modifier.clickable { viewModel.markAllAsRead() }
+                )
             }
         }
 
@@ -189,7 +213,7 @@ fun NotificationScreen(
                         NotificationCard(
                             notification = notification,
                             isUpdating = isUpdating,
-                            dateStr = dateFormatter.format(Date(notification.createdAt)),
+                            dateStr = timeAgo(notification.createdAt),
                             colors = colors,
                             onClick = {
                                 if (!notification.isRead && !isUpdating) {
@@ -214,13 +238,20 @@ fun NotificationCard(
 ) {
     val isClickable = !notification.isRead && !isUpdating
 
+    val (iconBg, iconVector, iconTint) = when (notification.type) {
+        "CLAIM_RECEIVED" -> Triple(Color(0xFFFFD95A), Icons.Default.Notifications, Color(0xFF59394C))
+        "CLAIM_APPROVED" -> Triple(Color(0xFF4CAF50), Icons.Default.CheckCircle, Color.White)
+        "CLAIM_REJECTED" -> Triple(Color(0xFFFFE4E9), Icons.Default.Cancel, Color(0xFFE53935))
+        else -> Triple(colors.brandPink, Icons.Default.AutoAwesome, Color.White)
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (isClickable) Modifier.clickable { onClick() } else Modifier),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (notification.isRead) colors.surface else colors.brandPink.copy(alpha = 0.15f)
+            containerColor = if (notification.isRead) colors.surface else colors.brandPink.copy(alpha = 0.18f)
         )
     ) {
         Row(
@@ -229,26 +260,31 @@ fun NotificationCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.Top
         ) {
-            // Unread indicator dot or loading spinner
-            if (!notification.isRead) {
+            // Circular leading icon
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
+            ) {
                 if (isUpdating) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        color = colors.brandPink,
+                        modifier = Modifier.size(18.dp),
+                        color = iconTint,
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(colors.brandPink)
+                    Icon(
+                        imageVector = iconVector,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-            } else {
-                Spacer(modifier = Modifier.width(22.dp))
             }
+
+            Spacer(modifier = Modifier.width(12.dp))
 
             Column(
                 modifier = Modifier.weight(1f)
@@ -258,12 +294,29 @@ fun NotificationCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = notification.title,
-                        fontSize = 15.sp,
-                        fontWeight = if (notification.isRead) FontWeight.SemiBold else FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Text(
+                            text = notification.title,
+                            fontSize = 15.sp,
+                            fontWeight = if (notification.isRead) FontWeight.SemiBold else FontWeight.Bold,
+                            color = colors.textPrimary
+                        )
+                        if (!notification.isRead) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.brandPink)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
                     Text(
                         text = dateStr,
                         fontSize = 11.sp,

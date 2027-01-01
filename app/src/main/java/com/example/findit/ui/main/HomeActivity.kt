@@ -28,12 +28,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.findit.data.model.Notification
 import com.example.findit.ui.auth.LoginActivity
+import com.example.findit.ui.myitems.MyItemsScreen
 import com.example.findit.ui.notifications.NotificationScreen
 import com.example.findit.ui.profile.ProfileScreen
 import com.example.findit.ui.search.SearchScreen
 import com.example.findit.ui.theme.FindItTheme
 import com.example.findit.ui.theme.rememberFindItColors
-import com.example.findit.ui.myitems.MyItemsScreen
 import com.example.findit.viewmodel.AuthViewModel
 import com.example.findit.viewmodel.NotificationViewModel
 import kotlinx.coroutines.delay
@@ -66,6 +66,9 @@ fun MainAppContainer(
 
     val notificationViewModel = androidx.lifecycle.viewmodel.compose.viewModel<NotificationViewModel>()
     val notificationState by notificationViewModel.uiState.collectAsState()
+
+    // Count unread notifications for the badge
+    val unreadCount = notificationState.notifications.count { !it.isRead }
 
     var currentBannerNotification by remember { mutableStateOf<Notification?>(null) }
     val notificationQueue = remember { mutableStateListOf<Notification>() }
@@ -120,18 +123,23 @@ fun MainAppContainer(
                     isDarkMode = isDarkMode,
                     selectedTab = selectedTab,
                     onTabSelected = { selectedTab = it },
-                    onProfileClick = { selectedTab = 3 }
+                    onProfileClick = { selectedTab = 3 },
+                    unreadCount = unreadCount,
+                    onNotificationClick = { showNotifications = true }
                 )
                 1 -> SearchScreen(
                     isDarkMode = isDarkMode,
                     selectedTab = selectedTab,
                     onTabSelected = { selectedTab = it },
-                    onNotificationClick = { showNotifications = true }
+                    onNotificationClick = { showNotifications = true },
+                    unreadCount = unreadCount
                 )
                 2 -> MyItemsScreen(
                     isDarkMode = isDarkMode,
                     selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it }
+                    onTabSelected = { selectedTab = it },
+                    unreadCount = unreadCount,
+                    onNotificationClick = { showNotifications = true }
                 )
                 3 -> ProfileScreenContainer(
                     selectedTab = selectedTab,
@@ -143,7 +151,9 @@ fun MainAppContainer(
                     isDarkMode = isDarkMode,
                     selectedTab = selectedTab,
                     onTabSelected = { selectedTab = it },
-                    onProfileClick = { selectedTab = 3 }
+                    onProfileClick = { selectedTab = 3 },
+                    unreadCount = unreadCount,
+                    onNotificationClick = { showNotifications = true }
                 )
             }
         }

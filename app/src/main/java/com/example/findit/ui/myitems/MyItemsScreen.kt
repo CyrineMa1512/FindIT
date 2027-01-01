@@ -1,5 +1,6 @@
 package com.example.findit.ui.myitems
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,7 +23,10 @@ import com.example.findit.data.model.Claim
 import com.example.findit.data.model.LostItem
 import com.example.findit.data.repository.ClaimRepository
 import com.example.findit.data.repository.ItemRepository
+import com.example.findit.ui.claims.ClaimDetailsScreen
 import com.example.findit.ui.claims.ClaimViewModel
+import com.example.findit.ui.declare.DeclareItemActivity
+import com.example.findit.ui.detail.ItemDetailScreen
 import com.example.findit.ui.main.BottomNavigationBar
 import com.example.findit.ui.theme.rememberFindItColors
 import com.google.firebase.auth.FirebaseAuth
@@ -34,7 +38,9 @@ import java.util.Locale
 fun MyItemsScreen(
     isDarkMode: Boolean,
     selectedTab: Int,
-    onTabSelected: (Int) -> Unit
+    onTabSelected: (Int) -> Unit,
+    unreadCount: Int = 0,
+    onNotificationClick: () -> Unit = {}
 ) {
     val colors = rememberFindItColors(isDarkMode)
     val itemRepository = remember { ItemRepository() }
@@ -42,6 +48,7 @@ fun MyItemsScreen(
     val claimViewModel = remember { ClaimViewModel() }
 
     val currentUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+    val context = LocalContext.current
 
     var tab by remember { mutableIntStateOf(0) } // 0 = Published by Me, 1 = My Claims
     var myItems by remember { mutableStateOf<List<LostItem>>(emptyList()) }
@@ -50,7 +57,49 @@ fun MyItemsScreen(
     var isLoading by remember { mutableStateOf(true) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
-    val context = LocalContext.current
+    var selectedClaim by remember { mutableStateOf<Claim?>(null) }
+    var selectedItemForDetail by remember { mutableStateOf<LostItem?>(null) }
+    var selectedMyItem by remember { mutableStateOf<LostItem?>(null) }
+
+    if (selectedMyItem != null) {
+        ItemDetailScreen(
+            item = selectedMyItem!!,
+            onBackClick = { selectedMyItem = null },
+            unreadCount = unreadCount,
+            onNotificationClick = onNotificationClick
+        )
+        return
+    }
+
+    if (selectedClaim != null) {
+        ClaimDetailsScreen(
+            claim = selectedClaim!!,
+            onBackClick = { selectedClaim = null },
+            onViewItemClick = { itemId ->
+                itemRepository.getItems { allItems, _ ->
+                    val found = allItems.firstOrNull { it.id == itemId }
+                    if (found != null) {
+                        selectedClaim = null
+                        selectedItemForDetail = found
+                    }
+                }
+            },
+            unreadCount = unreadCount,
+            onNotificationClick = onNotificationClick
+        )
+        return
+    }
+
+    if (selectedItemForDetail != null) {
+        ItemDetailScreen(
+            item = selectedItemForDetail!!,
+            onBackClick = { selectedItemForDetail = null },
+            unreadCount = unreadCount,
+            onNotificationClick = onNotificationClick
+        )
+        return
+    }
+
     val claimState by claimViewModel.uiState.collectAsState()
 
     LaunchedEffect(claimState.errorMessage) {
@@ -96,9 +145,19 @@ fun MyItemsScreen(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text("My Items", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("My Items", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                com.example.findit.ui.components.UnreadBellButton(
+                    unreadCount = unreadCount,
+                    onClick = onNotificationClick,
+                    isDarkMode = isDarkMode
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
-
             // TABS
             Row(
                 modifier = Modifier
@@ -113,49 +172,96 @@ fun MyItemsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = colors.brandPink)
-                }
-            } else if (tab == 0) {
-                if (myItems.isEmpty()) {
+            Box(modifier = Modifier.weight(1f)) {
+                if (isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("You haven't published any items yet.", color = colors.textMuted)
+                        CircularProgressIndicator(color = colors.brandPink)
                     }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = 100.dp)
-                    ) {
-                        items(myItems) { item ->
-                            PublishedItemCard(
-                                item = item,
-                                claims = incomingClaims[item.id].orEmpty(),
-                                colors = colors,
-                                onApprove = { claim ->
-                                    claimViewModel.approveClaim(claim) { refreshTrigger++ }
-                                },
-                                onReject = { claim ->
-                                    claimViewModel.rejectClaim(claim) { refreshTrigger++ }
+                } else if (tab == 0) {
+                    if (myItems.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("You haven't published any items yet.", color = colors.textMuted)
+                        }
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = 16.dp)
+                        ) {
+                            items(myItems) { item ->
+                                Box(modifier = Modifier.clickable { selectedMyItem = item }) {
+                                    PublishedItemCard(
+                                        item = item,
+                                        claims = incomingClaims[item.id].orEmpty(),
+                                        colors = colors,
+                                        onApprove = { claim ->
+                                            claimViewModel.approveClaim(claim) { refreshTrigger++ }
+                                        },
+                                        onReject = { claim ->
+                                            claimViewModel.rejectClaim(claim) { refreshTrigger++ }
+                                        }
+                                    )
                                 }
-                            )
+                            }
+                        }
+                    }
+                } else {
+                    if (myClaims.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("You haven't claimed any item yet.", color = colors.textMuted)
+                        }
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = 16.dp)
+                        ) {
+                            items(myClaims) { claim ->
+                                Box(modifier = Modifier.clickable { selectedClaim = claim }) {
+                                    ClaimCard(claim = claim, colors = colors)
+                                }
+                            }
                         }
                     }
                 }
-            } else {
-                if (myClaims.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("You haven't claimed any item yet.", color = colors.textMuted)
-                    }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = 100.dp)
-                    ) {
-                        items(myClaims) { claim ->
-                            ClaimCard(claim = claim, colors = colors)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 90.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = {
+                        val intent = Intent(context, DeclareItemActivity::class.java).apply {
+                            putExtra("ITEM_TYPE", "LOST")
                         }
-                    }
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandPink)
+                ) {
+                    Text("+ Lost item", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+
+                Button(
+                    onClick = {
+                        val intent = Intent(context, DeclareItemActivity::class.java).apply {
+                            putExtra("ITEM_TYPE", "FOUND")
+                        }
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandYellow)
+                ) {
+                    Text("+ Found item", color = colors.yellowCardText, fontWeight = FontWeight.Bold)
                 }
             }
         }
